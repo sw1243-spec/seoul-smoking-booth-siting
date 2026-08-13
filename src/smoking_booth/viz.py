@@ -123,6 +123,42 @@ def plot_weight_comparison(
     return _save(fig, path)
 
 
+def plot_importance_vs_contribution(
+    breakdown: pd.DataFrame,
+    path: str | Path,
+    *,
+    lang: str = "ko",
+    title: str | None = None,
+) -> Path:
+    """부여한 가중치와 실제 점수 기여도를 나란히 비교.
+
+    가중치는 합이 1, 기여도는 합이 100% 라 백분율로 놓으면 직접 비교됩니다.
+    두 막대의 길이가 어긋나는 폭이 곧 개수 스케일이 가중치를 밀어낸 정도입니다.
+    """
+    setup_font(lang)
+    df = breakdown.sort_values("contribution_pct")
+    names = [L.facility(f, lang) for f in df.index]
+    y = range(len(df))
+    h = 0.4
+
+    fig, ax = plt.subplots(figsize=(9, 6))
+    ax.barh([i + h / 2 for i in y], df["weight_pct"], height=h,
+            color="#9AB6D4", label=L.text("declared_weight", lang))
+    ax.barh([i - h / 2 for i in y], df["contribution_pct"], height=h,
+            color="#C0504D", label=L.text("actual_contribution", lang))
+
+    ax.set_yticks(list(y))
+    ax.set_yticklabels(names)
+    ax.set_xlabel(L.text("pct_of_total", lang))
+    ax.set_title(title or L.text("contribution_title", lang))
+    ax.legend(loc="lower right")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="x", alpha=0.3)
+
+    fig.tight_layout()
+    return _save(fig, path)
+
+
 def plot_district_choropleth(
     cfg: Config,
     cells: gpd.GeoDataFrame,

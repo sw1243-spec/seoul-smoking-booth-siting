@@ -9,7 +9,7 @@
 한 줄로 전 과정이 실행되는 파이프라인**으로 정리했습니다.
 
 > **검증**: 자치구 선정 완전 일치 · 격자 정의 오차 0.000000 m ·
-> 구별 상위 입지 **9개 중 8개** 일치 · 테스트 44개 통과
+> 구별 상위 입지 **9개 중 8개** 일치 · 테스트 60개 통과
 >
 > 파이프라인 결과를 2024년 분석 결과와 대조한 내용은
 > [`docs/validation-notes.md`](docs/validation-notes.md) 에 정리해 두었습니다.
@@ -70,9 +70,10 @@
 |---|---|---|
 | <img src="docs/output-samples/ko/choropleth_gangbuk.png" width="270"> | <img src="docs/output-samples/ko/choropleth_jungnang.png" width="270"> | <img src="docs/output-samples/ko/choropleth_geumcheon.png" width="270"> |
 
-**가중치 설계에 대한 강건성** — 4가지 가중치 방식을 비교했을 때
-강북 2759·2760·2820, 중랑 3440·3561, 금천 1269·1331은 어떤 방식에서도
-상위권에 남습니다.
+**입지별 신뢰도** — 가중치 5가지 × 정규화 5가지, 총 10가지 조합에서
+강북 **2760**, 중랑 **3440·3561**, 금천 **1331** 은 예외 없이 선정됩니다.
+강북 2759와 중랑 3443은 9번, 반면 금천 1269는 6번, 1517은 3번만 등장합니다.
+9곳의 근거 강도가 서로 다릅니다 — [`docs/weighting-analysis.md`](docs/weighting-analysis.md).
 
 <img src="docs/output-samples/ko/weight_comparison.png" width="620">
 
@@ -94,7 +95,8 @@ python scripts/run_pipeline.py --weighting entropy   # 가중치 방식 변경
 python scripts/run_pipeline.py --tune-rf             # RF 하이퍼파라미터 탐색
 python scripts/run_pipeline.py --lang ko             # 한국어 라벨 (기본값은 영어)
 python scripts/run_pipeline.py --no-maps             # 지도 생략 (빠른 실행)
-pytest tests -q                                      # 테스트 44개
+python scripts/analyze_weighting.py                  # 가중치 설계 진단
+pytest tests -q                                      # 테스트 60개
 ```
 
 ### 산출물 (`outputs/`)
@@ -106,6 +108,7 @@ pytest tests -q                                      # 테스트 44개
 | `tables/top_sites.csv` | 구별 상위 입지와 위경도 |
 | `tables/agreement_with_report.csv` | 2024년 분석 결과와의 대조표 |
 | `tables/sensitivity_by_method.csv` | 가중치 방식별 민감도 |
+| `tables/weighting_*.csv` | 가중치 진단 (기여도·안정성·정규화) |
 | `geo/grid_scores.geojson` | 점수가 붙은 그리드 폴리곤 (QGIS에서 열기) |
 
 ---
@@ -122,12 +125,14 @@ src/smoking_booth/
 ├─ grid.py                   500m 격자 생성·클리핑
 ├─ weights.py                가중치 4종 (report / rf / entropy / equal)
 ├─ scoring.py                적합성 점수, 결과 대조, 민감도
+├─ analysis.py               가중치 진단·입지 안정성
 ├─ exclusion.py              금연구역 버퍼 → 흡연 가능 영역
 ├─ labels.py                 한국어/영어 표시 라벨
 └─ viz.py                    차트·단계 구분도·folium 지도
 scripts/run_pipeline.py      전체 실행
-tests/                       테스트 44개
-docs/                        방법론·검증 노트·보고서
+scripts/analyze_weighting.py 가중치 설계 진단
+tests/                       테스트 60개
+docs/                        방법론·검증 노트·가중치 분석
 ```
 
 ---
@@ -141,7 +146,7 @@ docs/                        방법론·검증 노트·보고서
 | 파라미터가 조작 과정에 흩어져 있음 | `config.yaml` 한 곳에 집약 |
 | 가중치 산출 1개 방식, 종속변수 불명확 | 4개 방식 + 타깃 명시 + 민감도 분석 |
 | 격자 정의가 QGIS 프로젝트 파일에 묶여 있음 | 코드로 정의, 언제든 재생성·테스트 |
-| 검증 절차 없음 | 테스트 44개 (2024년 결과 대조 포함) |
+| 검증 절차 없음 | 테스트 60개 (2024년 결과 대조 포함) |
 | 결과가 문서 안 표로만 존재 | CSV · GeoJSON · PNG · 인터랙티브 지도 |
 
 ### 버퍼 좌표계 문제

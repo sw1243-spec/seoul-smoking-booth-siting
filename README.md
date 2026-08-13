@@ -10,7 +10,7 @@ This repository turns it into a pipeline that runs end to end with
 **one command**: `python scripts/run_pipeline.py`.
 
 > **Validation**: district selection matches exactly · grid geometry verified to
-> **0.000000 m** · **8 of 9** top sites match · 44 tests passing
+> **0.000000 m** · **8 of 9** top sites match · 60 tests passing
 >
 > What matches, what does not, and why — see
 > [`docs/validation-notes.md`](docs/validation-notes.md).
@@ -71,9 +71,11 @@ Full reasoning and parameters: [`docs/methodology.md`](docs/methodology.md).
 |---|---|---|
 | <img src="docs/output-samples/choropleth_gangbuk.png" width="270"> | <img src="docs/output-samples/choropleth_jungnang.png" width="270"> | <img src="docs/output-samples/choropleth_geumcheon.png" width="270"> |
 
-**Robustness to weighting choice** — across all four weighting methods,
-Gangbuk 2759·2760·2820, Jungnang 3440·3561 and Geumcheon 1269·1331 stay at the
-top. The conclusion does not hinge on how the weights were derived.
+**How stable is each site?** Across all ten weighting × normalization
+combinations, Gangbuk **2760**, Jungnang **3440·3561** and Geumcheon **1331**
+are selected every single time. Gangbuk 2759 appears in 9, Jungnang 3443 in 9 —
+but Geumcheon 1269 in only 6 and 1517 in only 3. The nine sites do not carry
+equal confidence; see [`docs/weighting-analysis.md`](docs/weighting-analysis.md).
 
 <img src="docs/output-samples/weight_comparison.png" width="620">
 
@@ -95,7 +97,8 @@ python scripts/run_pipeline.py --weighting entropy   # switch weighting method
 python scripts/run_pipeline.py --tune-rf             # grid-search RF hyperparameters
 python scripts/run_pipeline.py --lang ko             # Korean chart labels
 python scripts/run_pipeline.py --no-maps             # skip maps (fast run)
-pytest tests -q                                      # 44 tests
+python scripts/analyze_weighting.py                  # weighting diagnostics
+pytest tests -q                                      # 60 tests
 ```
 
 ### Outputs (`outputs/`)
@@ -107,6 +110,7 @@ pytest tests -q                                      # 44 tests
 | `tables/top_sites.csv` | Top sites per district with lon/lat |
 | `tables/agreement_with_report.csv` | Comparison against the 2024 results |
 | `tables/sensitivity_by_method.csv` | Sensitivity across weighting methods |
+| `tables/weighting_*.csv` | Weighting diagnostics (contribution, stability, normalization) |
 | `geo/grid_scores.geojson` | Scored grid polygons (open in QGIS) |
 
 ---
@@ -123,12 +127,14 @@ src/smoking_booth/
 ├─ grid.py                   500 m grid construction and clipping
 ├─ weights.py                four weighting methods
 ├─ scoring.py                suitability score, comparison, sensitivity
+├─ analysis.py               weighting diagnostics and site stability
 ├─ exclusion.py              no-smoking buffers → smokable area
 ├─ labels.py                 Korean / English display labels
 └─ viz.py                    charts, choropleths, folium map
 scripts/run_pipeline.py      end-to-end run
-tests/                       44 tests
-docs/                        methodology, validation notes, report
+scripts/analyze_weighting.py weighting diagnostics
+tests/                       60 tests
+docs/                        methodology, validation notes, weighting analysis
 ```
 
 ---
@@ -149,6 +155,20 @@ step is a swappable strategy:
 | `equal` | Uniform weights, as a baseline | no |
 
 All four rank bus stops, nightlife venues, karaoke and clinics near the top.
+
+**How much did the weighting actually matter?** Less than you would expect —
+[`docs/weighting-analysis.md`](docs/weighting-analysis.md) measures it. Dropping the
+weights entirely and just counting facilities gives a rank correlation of **0.994**
+and reproduces all nine 2024 sites. Feature importance is a share of explanatory
+work, not a coefficient, and the raw counts (128× spread across facility types)
+overwhelm it — subway stations carry 9.6% of the weight but supply 0.5% of the score.
+
+The genuinely sensitive choice turned out to be **normalization**, not weighting.
+Across all ten weighting × normalization combinations, Gangbuk 2760, Jungnang
+3440·3561 and Geumcheon 1331 appear every single time; Geumcheon 1269 and 1517
+appear in only 6 and 3 of them.
+
+<img src="docs/output-samples/importance_vs_contribution.png" width="620">
 
 ### Grid definition
 
@@ -193,7 +213,7 @@ no conversion.
 | Parameters scattered across manual steps | Consolidated in `config.yaml` |
 | One weighting method, target unclear | Four methods, explicit target, sensitivity analysis |
 | Grid definition tied to the QGIS project | Defined in code, regenerable and tested |
-| No verification step | 44 tests, including comparison against 2024 results |
+| No verification step | 60 tests, including comparison against 2024 results |
 | Results only as tables in a document | CSV, GeoJSON, PNG, interactive map |
 
 ---
@@ -243,6 +263,8 @@ Detailed docs are in Korean:
 - [`docs/methodology.md`](docs/methodology.md) — full methodology and rationale
 - [`docs/validation-notes.md`](docs/validation-notes.md) — what matches the 2024
   results, what does not, and errata found in the report
+- [`docs/weighting-analysis.md`](docs/weighting-analysis.md) — how much the
+  weighting scheme actually contributed, and which sites survive every method
 - [`data/README.md`](data/README.md) — data sources, schema, preprocessing
 
 ---

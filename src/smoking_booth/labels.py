@@ -41,6 +41,10 @@ TEXT = {
         "choropleth_title": "{district} 그리드별 흡연 부스 적합성 점수 (상위 {k}개 강조)",
         "map_legend": "흡연 부스 적합성 점수",
         "map_tooltip": "{district} · 그리드 {gid} · {score:.3f}점",
+        "pct_of_total": "전체 대비 비율 (%)",
+        "declared_weight": "부여한 가중치",
+        "actual_contribution": "실제 점수 기여",
+        "contribution_title": "부여한 가중치 vs 실제 점수 기여도",
     },
     "en": {
         "demand": "Smoking demand",
@@ -53,6 +57,10 @@ TEXT = {
         "choropleth_title": "{district} — smoking booth suitability by 500 m cell (top {k} highlighted)",
         "map_legend": "Smoking booth suitability score",
         "map_tooltip": "{district} · cell {gid} · {score:.3f}",
+        "pct_of_total": "Share of total (%)",
+        "declared_weight": "Assigned weight",
+        "actual_contribution": "Actual score contribution",
+        "contribution_title": "Assigned weight vs actual contribution to the score",
     },
 }
 
