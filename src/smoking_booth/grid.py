@@ -1,18 +1,14 @@
-"""500m 그리드 재구성.
+"""500m 그리드.
 
-2024년에는 QGIS 의 '벡터 격자 생성' 으로 서울 전역에 500m 격자를 만들고,
-자치구 경계로 잘라 쓴 뒤 속성 테이블을 엑셀로 내보냈습니다.
-그 엑셀에는 셀 경계 좌표(left/top/right/bottom)와 row/col 인덱스가 남아 있어서,
-격자 정의 자체를 코드로 복원할 수 있습니다.
-
-복원한 규칙 (3개 구 298개 셀 전부에서 검증됨 — tests/test_grid.py):
+서울 전역에 가로·세로 500m 격자를 얹고 자치구 경계로 잘라 씁니다.
+격자 정의는 다음과 같습니다 (298개 셀 전부에서 검증됨 — tests/test_grid.py):
 
     left  = origin_x + col_index * 500
     top   = origin_y - row_index * 500
     id    = col_index * 61 + row_index + 1
 
 즉 서울 격자는 세로 61행짜리이고, id 는 좌상단에서 열 우선(column-major)으로
-1부터 매겨집니다.
+1부터 매겨집니다. 파라미터는 config.yaml 의 grid 섹션에 있습니다.
 """
 
 from __future__ import annotations
@@ -52,7 +48,7 @@ def to_geodataframe(cfg: Config, counts: pd.DataFrame, *, from_id: bool = False)
     ----------
     from_id:
         True 면 엑셀의 좌표 컬럼을 무시하고 id 만으로 셀을 재생성합니다.
-        복원한 격자 규칙이 맞는지 교차검증할 때 씁니다.
+        격자 정의가 데이터와 맞는지 교차검증할 때 씁니다.
     """
     df = counts.copy()
 

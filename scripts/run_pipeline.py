@@ -67,7 +67,7 @@ def main() -> int:
         bad.to_csv(out_tables / "district_ratio_mismatch.csv", index=False, encoding="utf-8-sig")
 
     # ------------------------------------------------------------------
-    banner("2단계 · 그리드 로딩 및 격자 정의 복원 검증")
+    banner("2단계 · 그리드 로딩 및 격자 정의 검증")
     counts = load_grid_counts(cfg)
     print(f"그리드 셀 {len(counts)}개 " + " / ".join(
         f"{k} {v}" for k, v in counts["district"].value_counts().items()
@@ -78,7 +78,7 @@ def main() -> int:
     max_gap = float(
         (gdf_xlsx.geometry.bounds - gdf_rule.geometry.bounds).abs().to_numpy().max()
     )
-    print(f"엑셀 좌표 vs id 공식 복원 좌표 최대 오차: {max_gap:.6f} m  (0 이면 격자 정의 완전 복원)")
+    print(f"격자 정의로 계산한 좌표와 데이터 좌표의 최대 오차: {max_gap:.6f} m")
 
     # ------------------------------------------------------------------
     banner("3단계 · 시설별 가중치 산출")

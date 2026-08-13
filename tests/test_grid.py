@@ -1,4 +1,4 @@
-"""격자 정의 복원이 2024년 QGIS 출력과 정확히 일치하는지 검증."""
+"""격자 정의가 데이터의 셀 좌표와 정확히 일치하는지 검증."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_id_roundtrip(cfg, counts):
 
 
 def test_bounds_formula_matches_xlsx(cfg, counts):
-    """복원한 원점/셀크기로 계산한 경계가 엑셀 좌표와 완전히 일치."""
+    """정의된 원점/셀크기로 계산한 경계가 데이터 좌표와 완전히 일치."""
     for r in counts.itertuples():
         left, bottom, right, top = grid.cell_bounds(cfg, r.row_index, r.col_index)
         assert left == pytest.approx(r.left, abs=1e-6)

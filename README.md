@@ -9,8 +9,8 @@ The analysis was originally carried out in 2024 with QGIS and spreadsheets.
 This repository turns it into a pipeline that runs end to end with
 **one command**: `python scripts/run_pipeline.py`.
 
-> **Validation**: district selection matches exactly · grid definition recovered
-> to **0.000000 m** error · **8 of 9** top sites match · 44 tests passing
+> **Validation**: district selection matches exactly · grid geometry verified to
+> **0.000000 m** · **8 of 9** top sites match · 44 tests passing
 >
 > What matches, what does not, and why — see
 > [`docs/validation-notes.md`](docs/validation-notes.md).
@@ -120,7 +120,7 @@ src/smoking_booth/
 ├─ config.py                 config.yaml loading
 ├─ data.py                   Excel → normalized schema
 ├─ districts.py              step 1, district selection
-├─ grid.py                   500 m grid build / recovery / clipping
+├─ grid.py                   500 m grid construction and clipping
 ├─ weights.py                four weighting methods
 ├─ scoring.py                suitability score, comparison, sensitivity
 ├─ exclusion.py              no-smoking buffers → smokable area
@@ -150,10 +150,10 @@ step is a swappable strategy:
 
 All four rank bus stops, nightlife venues, karaoke and clinics near the top.
 
-### Grid recovery
+### Grid definition
 
-The QGIS project file is gone, but the exported attribute table was enough to
-recover the grid definition by back-solving:
+The analysis grid is fully specified in code, so any part of Seoul can be
+regenerated on demand:
 
 ```
 CRS     EPSG:5181 (Korea 2000 / Central Belt)
@@ -162,10 +162,10 @@ Cell    500 m
 id      col_index × 61 + row_index + 1
 ```
 
-This matches all 298 cells with zero error. As an independent check, converting
-cell 2759's centroid to WGS84 gives (127.0220, 37.6406) — the same spot as the
-street-view capture labelled "Hancheon-ro 148-gil, Suyu-dong, Gangbuk-gu" in the
-report.
+The test suite checks this definition against all 298 cells and matches with zero
+error. As an independent check, converting cell 2759's centroid to WGS84 gives
+(127.0220, 37.6406) — the same spot as the street-view capture labelled
+"Hancheon-ro 148-gil, Suyu-dong, Gangbuk-gu" in the report.
 
 ### Buffer CRS
 
@@ -192,7 +192,7 @@ no conversion.
 | QGIS GUI plus spreadsheets | One command, end to end |
 | Parameters scattered across manual steps | Consolidated in `config.yaml` |
 | One weighting method, target unclear | Four methods, explicit target, sensitivity analysis |
-| Grid definition only inside the QGIS project | Recovered in code, verified to zero error |
+| Grid definition tied to the QGIS project | Defined in code, regenerable and tested |
 | No verification step | 44 tests, including comparison against 2024 results |
 | Results only as tables in a document | CSV, GeoJSON, PNG, interactive map |
 
