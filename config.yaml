@@ -115,3 +115,4 @@ reported_results:
 output:
   top_n_sites: 3            # 구별로 상위 몇 개 그리드를 최종 입지 후보로 뽑을지
   choropleth_interval: 1.0  # 단계 구분 간격 (보고서와 동일하게 1점)
+  language: "en"            # 그림·지도 라벨 언어 (ko | en). --lang 으로 덮어쓸 수 있습니다.

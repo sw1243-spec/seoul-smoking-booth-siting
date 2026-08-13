@@ -75,6 +75,11 @@ class Config:
         return int(self.raw["output"]["top_n_sites"])
 
     @property
+    def language(self) -> str:
+        """그림·지도 라벨 언어 (ko | en)."""
+        return str(self.raw["output"].get("language", "ko"))
+
+    @property
     def weighting_method(self) -> str:
         return str(self.raw["weighting"]["method"])
 

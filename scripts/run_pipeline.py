@@ -27,6 +27,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--weighting", default=None, help="report | rf | entropy | equal")
     p.add_argument("--tune-rf", action="store_true", help="RF 하이퍼파라미터 GridSearch 수행")
     p.add_argument("--no-maps", action="store_true", help="지도 산출물 생략 (빠른 실행)")
+    p.add_argument("--lang", default=None, choices=["ko", "en"], help="그림 라벨 언어")
     return p.parse_args()
 
 
@@ -38,6 +39,7 @@ def main() -> int:
     args = parse_args()
     cfg = load_config(args.config)
     method = args.weighting or cfg.weighting_method
+    lang = args.lang or cfg.language
 
     out_tables = cfg.outputs / "tables"
     out_figs = cfg.outputs / "figures"
@@ -154,17 +156,22 @@ def main() -> int:
     cells = grid.to_geodataframe(cfg, scored)
     exclusion.write_geojson(cells, out_geo / "grid_scores.geojson", cfg)
 
-    viz.plot_district_ranking(ranked, chosen, out_figs / "01_district_ranking.png")
-    viz.plot_weights(primary.weights, out_figs / f"02_weights_{method}.png",
-                     title=f"시설별 변수 중요도 ({method})")
-    viz.plot_weight_comparison(weight_frame, out_figs / "03_weight_comparison.png")
+    viz.plot_district_ranking(ranked, chosen, out_figs / "01_district_ranking.png", lang=lang)
+    viz.plot_weights(
+        primary.weights,
+        out_figs / f"02_weights_{method}.png",
+        lang=lang,
+        title=f"{viz.L.text('weight_title', lang)} ({method})",
+    )
+    viz.plot_weight_comparison(weight_frame, out_figs / "03_weight_comparison.png", lang=lang)
 
     if not args.no_maps:
         for i, district in enumerate(chosen, start=4):
+            slug = viz.L.district(district, "en").replace("-gu", "").lower()
             viz.plot_district_choropleth(
-                cfg, cells, district, out_figs / f"{i:02d}_choropleth_{district}.png"
+                cfg, cells, district, out_figs / f"{i:02d}_choropleth_{slug}.png", lang=lang
             )
-        viz.make_folium_map(cfg, cells, top, cfg.outputs / "map.html")
+        viz.make_folium_map(cfg, cells, top, cfg.outputs / "map.html", lang=lang)
 
     for p in sorted(cfg.outputs.rglob("*")):
         if p.is_file():

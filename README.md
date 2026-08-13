@@ -1,82 +1,85 @@
-# 서울시 흡연 부스 최적 입지 선정
+# Siting Smoking Booths in Seoul
 
-랜덤 포레스트 변수 중요도와 500m 격자 공간분석으로 서울시 흡연 부스 설치
-우선순위를 정하는 GIS 프로젝트입니다.
+*[한국어 README](README.ko.md)*
 
-2024년에 QGIS와 스프레드시트로 진행한 분석을, **`python scripts/run_pipeline.py`
-한 줄로 전 과정이 실행되는 파이프라인**으로 정리했습니다.
+A GIS project that ranks where Seoul should install outdoor smoking booths,
+using random forest feature importance over a 500 m analysis grid.
 
-> **검증**: 자치구 선정 완전 일치 · 격자 정의 오차 0.000000 m ·
-> 구별 상위 입지 **9개 중 8개** 일치 · 테스트 44개 통과
+The analysis was originally carried out in 2024 with QGIS and spreadsheets.
+This repository turns it into a pipeline that runs end to end with
+**one command**: `python scripts/run_pipeline.py`.
+
+> **Validation**: district selection matches exactly · grid definition recovered
+> to **0.000000 m** error · **8 of 9** top sites match · 44 tests passing
 >
-> 파이프라인 결과를 2024년 분석 결과와 대조한 내용은
-> [`docs/validation-notes.md`](docs/validation-notes.md) 에 정리해 두었습니다.
+> What matches, what does not, and why — see
+> [`docs/validation-notes.md`](docs/validation-notes.md).
 
 ---
 
-## 문제
+## The problem
 
-서울의 금연구역은 약 **1만 개**인데 실외 흡연시설은 **82개**뿐입니다.
-서울연구원 설문에서 흡연자가 지정 구역 밖에서 담배를 피우는 이유 1위는
-"흡연 구역을 찾기 어려워서"(87.5%)였고, 시민의 85.9%가 길거리에서 간접흡연을
-경험했다고 답했습니다.
+Seoul has roughly **10,000 no-smoking zones** but only **82 outdoor smoking
+facilities**. In a Seoul Institute survey, the top reason smokers light up
+outside designated areas was *"the designated areas are hard to find"* (87.5%),
+and 85.9% of residents reported secondhand smoke exposure on the street.
 
-부스를 모든 곳에 놓을 예산과 부지는 없습니다. **어디에 먼저 놓아야 하는가**를
-데이터로 답하는 것이 이 분석의 목표입니다.
+There is no budget or land to put a booth everywhere. The goal here is to answer
+**where to put them first**, from data.
 
 ---
 
-## 접근
+## Approach
 
 ```
-1. 자치구 선정    민원 비율 + 흡연율 → 흡연 수요량 상위 3개 구
-2. 격자 생성      서울 전역 500m 격자 → 대상 3개 구 298개 셀
-3. 시설 집계      셀별 시설 개수 14종 (수요 변수 11 + 청소년 시설 3)
-4. 가중치 산출    랜덤 포레스트 변수 중요도  (+ 비교군 3종)
-5. 적합성 점수    Σ (가중치 × 셀 안의 시설 개수)
-6. 금연구역 제외  시설 버퍼 60m/10m 차집합 → 흡연 가능 영역
-7. 최종 입지      구별 상위 3개 셀 → 로드뷰 확인
+1. Select districts   complaint ratio + smoking rate → top 3 districts by demand
+2. Build grid         500 m grid over Seoul → 298 cells across the 3 districts
+3. Count facilities   14 facility types per cell (11 demand + 3 youth)
+4. Derive weights     random forest feature importance (+ 3 comparison methods)
+5. Score cells        Σ (weight × facility count in cell)
+6. Exclude zones      subtract 60 m / 10 m no-smoking buffers
+7. Final sites        top 3 cells per district → verify on street view
 ```
 
-자세한 근거와 파라미터는 [`docs/methodology.md`](docs/methodology.md) 참고.
+Full reasoning and parameters: [`docs/methodology.md`](docs/methodology.md).
 
 ---
 
-## 결과
+## Results
 
-**분석 대상 구** — 강북구(20.31) · 중랑구(18.53) · 금천구(18.42)
+**Selected districts** — Gangbuk-gu (20.31) · Jungnang-gu (18.53) · Geumcheon-gu (18.42)
 
 <img src="docs/output-samples/district_ranking.png" width="520">
 
-**최종 입지 9곳**
+**Nine recommended sites**
 
-| 구 | 그리드 | 주소 | 점수 | 선정 이유 |
+| District | Cell | Location | Score | Rationale |
 |---|---|---|---|---|
-| 강북구 | 2759 | 한천로 148길 인근 | 19.56 | 지하철역·유해시설 다수, 접근성 양호 |
-| | 2760 | 도봉로 81길 인근 | 17.26 | 상업시설 밀집, 주차장 다수 |
-| | 2820 | 한천로 1057 인근 | 11.25 | 노래방·주점 밀집, 사거리 발달 |
-| 중랑구 | 3561 | 용마산로 115길 인근 | 11.93 | 병의원·유해시설·주차장 다수 |
-| | 3440 | 망우로 55길 인근 | 11.52 | 지하철역 인접, 노래방 밀집 |
-| | 3443 | 사가정로 46길 인근 | 9.12 | 아파트 단지 인근, PC방·노래방 다수 |
-| 금천구 | 1269 | 가산디지털1로 인근 | 18.90 | 지하철역 중첩, 버스정류장·병의원 다수 |
-| | 1517 | 독산로 68길 인근 | 14.04 | 주차장 다수, 상업·주거 밀집 |
-| | 1331 | 벚꽃로 278 인근 | 14.01 | 상업시설·아울렛 인접, 유동인구 많음 |
+| Gangbuk-gu | 2759 | Hancheon-ro 148-gil | 19.56 | Subway and nightlife density, good access |
+| | 2760 | Dobong-ro 81-gil | 17.26 | Dense commercial strip, several parking lots |
+| | 2820 | Hancheon-ro 1057 | 11.25 | Karaoke and bars, developed intersection |
+| Jungnang-gu | 3561 | Yongmasan-ro 115-gil | 11.93 | Clinics, nightlife venues, parking |
+| | 3440 | Mangu-ro 55-gil | 11.52 | Adjacent to subway, karaoke cluster |
+| | 3443 | Sagajeong-ro 46-gil | 9.12 | Near apartments, internet cafés and karaoke |
+| Geumcheon-gu | 1269 | Gasan Digital 1-ro | 18.90 | Overlapping subway lines, bus stops, clinics |
+| | 1517 | Doksan-ro 68-gil | 14.04 | Many parking lots, mixed commercial/residential |
+| | 1331 | Beotkkot-ro 278 | 14.01 | Commercial and outlet district, heavy foot traffic |
 
-**그리드별 적합성 점수** (파이프라인 산출)
+**Suitability score per grid cell**
 
-| 강북구 | 중랑구 | 금천구 |
+| Gangbuk-gu | Jungnang-gu | Geumcheon-gu |
 |---|---|---|
 | <img src="docs/output-samples/choropleth_gangbuk.png" width="270"> | <img src="docs/output-samples/choropleth_jungnang.png" width="270"> | <img src="docs/output-samples/choropleth_geumcheon.png" width="270"> |
 
-**가중치 설계에 대한 강건성** — 4가지 가중치 방식을 비교했을 때
-강북 2759·2760·2820, 중랑 3440·3561, 금천 1269·1331은 어떤 방식에서도
-상위권에 남습니다.
+**Robustness to weighting choice** — across all four weighting methods,
+Gangbuk 2759·2760·2820, Jungnang 3440·3561 and Geumcheon 1269·1331 stay at the
+top. The conclusion does not hinge on how the weights were derived.
 
 <img src="docs/output-samples/weight_comparison.png" width="620">
 
 ---
 
-## 실행
+## Running it
 
 ```bash
 git clone https://github.com/sw1243-spec/seoul-smoking-booth-siting.git
@@ -85,132 +88,167 @@ pip install -r requirements.txt
 python scripts/run_pipeline.py
 ```
 
-분석에 필요한 데이터는 저장소에 포함돼 있어 바로 돌아갑니다.
+All data needed for the analysis is committed, so it runs out of the box.
 
 ```bash
-python scripts/run_pipeline.py --weighting entropy   # 가중치 방식 변경
-python scripts/run_pipeline.py --tune-rf             # RF 하이퍼파라미터 탐색
-python scripts/run_pipeline.py --no-maps             # 지도 생략 (빠른 실행)
-pytest tests -q                                      # 테스트 44개
+python scripts/run_pipeline.py --weighting entropy   # switch weighting method
+python scripts/run_pipeline.py --tune-rf             # grid-search RF hyperparameters
+python scripts/run_pipeline.py --lang ko             # Korean chart labels
+python scripts/run_pipeline.py --no-maps             # skip maps (fast run)
+pytest tests -q                                      # 44 tests
 ```
 
-### 산출물 (`outputs/`)
+### Outputs (`outputs/`)
 
-| 경로 | 내용 |
+| Path | Contents |
 |---|---|
-| `map.html` | 후보지 마커가 찍힌 인터랙티브 지도 |
-| `figures/` | 구 선정 차트, 가중치 비교, 구별 단계 구분도 |
-| `tables/top_sites.csv` | 구별 상위 입지와 위경도 |
-| `tables/agreement_with_report.csv` | 2024년 분석 결과와의 대조표 |
-| `tables/sensitivity_by_method.csv` | 가중치 방식별 민감도 |
-| `geo/grid_scores.geojson` | 점수가 붙은 그리드 폴리곤 (QGIS에서 열기) |
+| `map.html` | Interactive map with candidate-site markers |
+| `figures/` | District ranking, weight comparison, per-district choropleths |
+| `tables/top_sites.csv` | Top sites per district with lon/lat |
+| `tables/agreement_with_report.csv` | Comparison against the 2024 results |
+| `tables/sensitivity_by_method.csv` | Sensitivity across weighting methods |
+| `geo/grid_scores.geojson` | Scored grid polygons (open in QGIS) |
 
 ---
 
-## 구조
+## Layout
 
 ```
-config.yaml                  모든 파라미터 (좌표계·격자·버퍼·RF·가중치)
-data/raw/                    분석에 쓰는 가공 데이터 4종
+config.yaml                  all parameters (CRS, grid, buffers, RF, weighting)
+data/raw/                    four processed datasets used by the analysis
 src/smoking_booth/
-├─ config.py                 config.yaml 로딩
-├─ data.py                   엑셀 → 정규화된 스키마
-├─ districts.py              1단계 자치구 선정
-├─ grid.py                   500m 격자 생성·복원·클리핑
-├─ weights.py                가중치 4종 (report / rf / entropy / equal)
-├─ scoring.py                적합성 점수, 결과 대조, 민감도
-├─ exclusion.py              금연구역 버퍼 → 흡연 가능 영역
-└─ viz.py                    차트·단계 구분도·folium 지도
-scripts/run_pipeline.py      전체 실행
-tests/                       테스트 44개
-docs/                        방법론·검증 노트·보고서
+├─ config.py                 config.yaml loading
+├─ data.py                   Excel → normalized schema
+├─ districts.py              step 1, district selection
+├─ grid.py                   500 m grid build / recovery / clipping
+├─ weights.py                four weighting methods
+├─ scoring.py                suitability score, comparison, sensitivity
+├─ exclusion.py              no-smoking buffers → smokable area
+├─ labels.py                 Korean / English display labels
+└─ viz.py                    charts, choropleths, folium map
+scripts/run_pipeline.py      end-to-end run
+tests/                       44 tests
+docs/                        methodology, validation notes, report
 ```
 
 ---
 
-## 2024년 작업에서 개선한 점
+## Method notes
 
-| 2024년 | 현재 |
-|---|---|
-| EPSG:4326(도)에서 버퍼링, 10m → 0.000101도로 환산 | EPSG:5181(미터)에서 직접 버퍼링 — 환산·왜곡 없음 |
-| QGIS GUI 수작업 + 스프레드시트 | 명령어 한 줄로 전 과정 실행 |
-| 파라미터가 조작 과정에 흩어져 있음 | `config.yaml` 한 곳에 집약 |
-| 가중치 산출 1개 방식, 종속변수 불명확 | 4개 방식 + 타깃 명시 + 민감도 분석 |
-| 격자 정의가 QGIS 프로젝트 파일에만 존재 | 코드로 복원, 오차 0으로 검증 |
-| 검증 절차 없음 | 테스트 44개 (2024년 결과 대조 포함) |
-| 결과가 문서 안 표로만 존재 | CSV · GeoJSON · PNG · 인터랙티브 지도 |
+### Weighting
 
-### 버퍼 좌표계 문제
+The 2024 analysis trained a random forest and used its **feature importances**
+as scoring weights — the model's predictions were never used directly. Here that
+step is a swappable strategy:
 
-2024년에는 위경도(도) 좌표에서 작업해 10m 버퍼를 0.000101도로 환산해 넣었습니다.
-서울 위도에서 경도 1도는 약 88.3 km, 위도 1도는 약 111.0 km 라 같은 도 값이라도
-동서와 남북의 실제 거리가 다릅니다. 그 결과 버퍼가 원이 아니라 남북으로 길쭉한
-타원이 됩니다.
+| Method | Description | Needs a target |
+|---|---|---|
+| `report` | Feature importances published in the report (**default**) | no |
+| `rf` | Random forest importances, target defined explicitly | yes |
+| `entropy` | Entropy weighting, a standard objective MCDM method | no |
+| `equal` | Uniform weights, as a baseline | no |
 
-| 의도한 반경 | 실제 동서 | 실제 남북 |
+All four rank bus stops, nightlife venues, karaoke and clinics near the top.
+
+### Grid recovery
+
+The QGIS project file is gone, but the exported attribute table was enough to
+recover the grid definition by back-solving:
+
+```
+CRS     EPSG:5181 (Korea 2000 / Central Belt)
+Origin  (179191.376, 466863.5442)
+Cell    500 m
+id      col_index × 61 + row_index + 1
+```
+
+This matches all 298 cells with zero error. As an independent check, converting
+cell 2759's centroid to WGS84 gives (127.0220, 37.6406) — the same spot as the
+street-view capture labelled "Hancheon-ro 148-gil, Suyu-dong, Gangbuk-gu" in the
+report.
+
+### Buffer CRS
+
+The 2024 work operated in degrees and converted a 10 m buffer to 0.000101°.
+At Seoul's latitude one degree of longitude is about 88.3 km while one degree of
+latitude is about 111.0 km, so an isotropic buffer in degrees is an ellipse on
+the ground:
+
+| Intended | Actual east–west | Actual north–south |
 |---|---|---|
 | 10 m | 8.9 m | 11.2 m |
 | 60 m | 53.8 m | 67.6 m |
 
-학교 60m 버퍼가 동서로는 53.8m라, 근거였던 절대보호구역 50m + 포인트 보정 10m 를
-동서 방향에서는 충족하지 못합니다. 그리드 데이터가 이미 EPSG:5181(미터)이므로
-지금은 환산 없이 미터로 직접 버퍼링합니다.
+The 60 m school buffer therefore reached only 53.8 m east–west, short of the
+50 m protection zone plus 10 m point allowance it was based on. The grid data is
+already in EPSG:5181 (metres), so buffering now happens directly in metres with
+no conversion.
 
-### 격자 정의 복원
+### Improvements over the 2024 workflow
 
-QGIS 프로젝트 파일은 남아있지 않지만, 내보낸 엑셀의 속성 테이블에서 격자 정의를
-역산할 수 있었습니다.
-
-```
-좌표계   EPSG:5181 (Korea 2000 / Central Belt, 중부원점)
-원점     (179191.376, 466863.5442)
-셀 크기  500 m
-id       col_index × 61 + row_index + 1
-```
-
-298개 셀 전부에서 오차 0으로 일치합니다. 교차 검증으로, 강북구 2759번 셀의
-중심 좌표를 WGS84로 변환하면 (127.0220, 37.6406) — 보고서 로드뷰 캡처에 찍힌
-"강북구 수유동 한천로148길"과 일치합니다.
+| 2024 | Now |
+|---|---|
+| Buffers in degrees, 10 m → 0.000101° | Buffers in metres (EPSG:5181), no distortion |
+| QGIS GUI plus spreadsheets | One command, end to end |
+| Parameters scattered across manual steps | Consolidated in `config.yaml` |
+| One weighting method, target unclear | Four methods, explicit target, sensitivity analysis |
+| Grid definition only inside the QGIS project | Recovered in code, verified to zero error |
+| No verification step | 44 tests, including comparison against 2024 results |
+| Results only as tables in a document | CSV, GeoJSON, PNG, interactive map |
 
 ---
 
-## 프로젝트 정보
+## Project information
 
 | | |
 |---|---|
-| 제목 | 서울특별시 구별 흡연 부스 입지 선정 |
-| 팀원 | 진세운, 김소리, 양희주 |
-| 시기 | 2024년 |
-| 도구 | QGIS, Google 스프레드시트, Python (scikit-learn, geopandas) |
-| 보고서 | [`docs/original-report.pdf`](docs/original-report.pdf) |
-| 그림 | [`docs/figures/`](docs/figures/) — QGIS 산출 지도·차트 13장 |
+| Title | 서울특별시 구별 흡연 부스 입지 선정 (Siting smoking booths by district in Seoul) |
+| Team | 진세운 (Sewoon Jin), 김소리, 양희주 |
+| Year | 2024 |
+| Tools | QGIS, Google Sheets, Python (scikit-learn, geopandas) |
+| Report | [`docs/original-report.pdf`](docs/original-report.pdf) (Korean) |
+| Figures | [`docs/figures/`](docs/figures/) — 13 QGIS maps and charts |
 
-2024년 QGIS 결과물 일부:
+Selected 2024 QGIS output:
 
-| 세 개 구 그리드 (그림 9) | 강북구 흡연 가능 영역 (그림 12) |
+| Grid across the three districts | Smokable area, Gangbuk-gu |
 |---|---|
 | <img src="docs/figures/fig09.png" width="400"> | <img src="docs/figures/fig12.png" width="400"> |
 
 ---
 
-## 한계
+## Limitations
 
-- **랜덤 포레스트 성능 지표는 다시 계산할 수 없습니다.** 학습에 쓴 종속변수
-  테이블이 유실됐습니다. 기본 가중치는 보고서가 확정한 변수 중요도를 그대로
-  쓰며, `rf` 방식은 타깃을 명시적으로 재정의한 별개의 모델입니다. 자세한 내용은
+- **The random forest performance figures cannot be recomputed.** The target
+  table used for training is lost. The default weights are the importances the
+  report published; the `rf` method is a separate model with an explicitly
+  redefined target. Details in
   [`docs/validation-notes.md`](docs/validation-notes.md).
-- **흡연 수요량 정의가 취약합니다.** 민원 비율(0.006~0.171)과 흡연율(11.7~20.3)을
-  정규화 없이 더해 흡연율이 순위를 지배합니다. 보고서 6장에서도 같은 점을
-  지적했습니다.
-- **금연구역 버퍼 단계는 기본 실행에서 건너뜁니다.** 시설 포인트 좌표가
-  남아있지 않아서입니다. 연산은 구현돼 있고 `data/raw/points/` 에 CSV를 넣으면
-  자동으로 켜집니다.
-- **부지 경계 대신 포인트 근사를 씁니다.** 학교·병의원 등의 경계 폴리곤이 있으면
-  실제 부지를 따라 금연구역을 그릴 수 있습니다.
+- **The demand definition is weak.** Complaint ratio (0.006–0.171) and smoking
+  rate (11.7–20.3) are summed without normalization, so the smoking rate
+  dominates the ranking. The report raised the same point in section 6.
+- **The buffer step is skipped by default**, because the facility point
+  coordinates are gone. The operation is implemented and switches on
+  automatically once CSVs are placed in `data/raw/points/`.
+- **Point approximations stand in for site boundaries.** Boundary polygons for
+  schools and clinics would let the no-smoking zones follow actual property
+  lines.
 
 ---
 
-## 라이선스
+## Documentation
 
-코드는 [MIT](LICENSE). 보고서 PDF와 그림은 저작자(위 3인)의 저작물이며,
-데이터는 각 제공기관의 이용약관을 따릅니다 ([`data/README.md`](data/README.md)).
+Detailed docs are in Korean:
+
+- [`docs/methodology.md`](docs/methodology.md) — full methodology and rationale
+- [`docs/validation-notes.md`](docs/validation-notes.md) — what matches the 2024
+  results, what does not, and errata found in the report
+- [`data/README.md`](data/README.md) — data sources, schema, preprocessing
+
+---
+
+## License
+
+Code is [MIT](LICENSE). The report PDF and figures belong to their authors
+(the three named above); the datasets follow the terms of their respective
+providers — see [`data/README.md`](data/README.md).
