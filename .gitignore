@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.env
+.vscode/
+.idea/
+
+# 파이프라인 산출물 — 코드로 언제든 재생성됩니다
+outputs/
+data/processed/
+
+# 시설 포인트 원본은 재배포 대신 각자 내려받도록 합니다 (data/raw/points/README.md 참고)
+data/raw/points/*
+!data/raw/points/README.md

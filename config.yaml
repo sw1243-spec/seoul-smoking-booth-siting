@@ -1,0 +1,117 @@
+# 서울시 흡연 부스 입지 선정 - 분석 파라미터
+# 여기 있는 값만 바꾸면 파이프라인 전체 거동이 바뀝니다. 코드에 상수를 박아두지 않습니다.
+
+crs:
+  # 그리드 xlsx의 left/top/right/bottom 이 이미 이 좌표계입니다.
+  # Korea 2000 / Central Belt — 중부원점, 단위 미터.
+  # 2024년에는 EPSG:4326(도) 위에서 버퍼를 걸어 0.000101도 같은 근사값을 썼는데,
+  # 미터 좌표계에서 직접 버퍼링하면 근사 없이 정확합니다. (개선 사항 1)
+  working: "EPSG:5181"
+  output: "EPSG:4326"
+
+grid:
+  cell_size_m: 500          # 간접흡연 건강거리 10m, 도보 10분 거리 기준 (보고서 4장)
+  origin_x: 179191.376      # 서울 그리드 좌상단 X (col_index=0 의 left)
+  origin_y: 466863.5442     # 서울 그리드 좌상단 Y (row_index=0 의 top)
+  n_rows: 61                # id = col_index * n_rows + row_index + 1
+
+districts:
+  top_n: 3                  # 흡연 수요량 상위 N개 구를 분석 대상으로 선정
+  # 파일명 → 구 이름
+  count_files:
+    gangbuk: "강북구"
+    jungnang: "중랑구"
+    geumcheon: "금천구"
+
+features:
+  # 흡연 수요량 설명 변수 (보고서 5장)
+  demand:
+    - 버스정류장
+    - 지하철역
+    - 주차장
+    - 공원
+    - 도서관
+    - pc방
+    - 노래방
+    - 단란주점
+    - 유흥주점
+    - 숙박업
+    - 병의원
+  # 청소년 보호 목적으로 수요 예측에서 제외한 변수 (보고서 5장)
+  # 점수 계산에는 안 쓰이지만 금연구역 버퍼에는 그대로 쓰입니다.
+  excluded:
+    - 어린이집
+    - 유치원
+    - 초중고
+
+buffers_m:
+  # 금연구역 버퍼 반경(미터). 이 영역을 빼고 남는 곳이 '흡연 가능 영역'.
+  어린이집: 60      # 교육환경보호법 절대보호구역 50m + 포인트 보정 10m
+  유치원: 60
+  초중고: 60
+  도서관: 10        # 부지 전체가 금연구역 → 포인트 기준 10m 근사
+  병의원: 10
+  버스정류장: 10    # 서울시 조례상 반경 10m 금연구역
+  지하철역: 10
+
+weighting:
+  # 사용할 가중치 산출 방식: report | rf | entropy | equal
+  method: "report"
+  # 민감도 분석에서 함께 비교할 방식들
+  compare: ["report", "rf", "entropy", "equal"]
+
+random_forest:
+  # 보고서 표 2 최적화 결과 하이퍼파라미터
+  n_estimators: 200
+  max_depth: 5
+  min_samples_split: 2
+  min_samples_leaf: 1
+  random_state: 42
+  # 초기 모델 (보고서 표 3 비교용)
+  baseline:
+    n_estimators: 100
+    max_depth: null
+    min_samples_split: 2
+    min_samples_leaf: 1
+    random_state: 42
+  grid_search:
+    n_estimators: [50, 100, 200]
+    max_depth: [5, 10, 20, null]
+    min_samples_split: [2, 5, 10]
+    min_samples_leaf: [1, 2, 4]
+
+report_importances:
+  # 보고서 표 4 의 변수 중요도.
+  # 주차장은 본문에 0.45455 로 적혀 있으나 나머지와 합이 1.36 이 되어 오타로 판단,
+  # 6장 요약에 적힌 0.045455 를 사용합니다 (이 값이면 합계 = 1.000010).
+  버스정류장: 0.149292
+  노래방: 0.126564
+  유흥주점: 0.123436
+  숙박업: 0.113636
+  지하철역: 0.095809
+  단란주점: 0.090909
+  병의원: 0.081110
+  pc방: 0.073091
+  공원: 0.050354
+  도서관: 0.050354
+  주차장: 0.045455
+
+reported_results:
+  # 보고서 표 5~8 의 최종 결과. 대조 검증의 정답지로 씁니다.
+  강북구:
+    - {id: 2759, score: 19.561172, address: "서울시 강북구 한천로 148길 인근"}
+    - {id: 2760, score: 17.258993, address: "서울시 강북구 도봉로 81길 인근"}
+    - {id: 2820, score: 11.249664, address: "서울시 강북구 한천로 1057 인근"}
+  중랑구:
+    - {id: 3561, score: 11.934005, address: "서울시 중랑구 용마산로 115길 인근"}
+    - {id: 3440, score: 11.521956, address: "서울시 중랑구 망우로 55길 인근"}
+    - {id: 3443, score: 9.118278,  address: "서울시 중랑구 사가정로 46길 인근"}
+  금천구:
+    # 표 7 은 1269, 표 8 은 1259 로 적혀 있는데 점수가 같아 표 8 쪽이 오타로 보입니다.
+    - {id: 1269, score: 18.901853, address: "서울시 금천구 가산디지털1로 인근"}
+    - {id: 1517, score: 14.038206, address: "서울시 금천구 독산로 68길 인근"}
+    - {id: 1331, score: 14.007783, address: "서울시 금천구 벚꽃로 278 인근"}
+
+output:
+  top_n_sites: 3            # 구별로 상위 몇 개 그리드를 최종 입지 후보로 뽑을지
+  choropleth_interval: 1.0  # 단계 구분 간격 (보고서와 동일하게 1점)
