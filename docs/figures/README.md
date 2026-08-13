@@ -1,36 +1,39 @@
-# 2024년 보고서 그림
+# Figures from the 2024 report
 
-2024년 보고서 「서울특별시 구별 흡연 부스 입지 선정」의 QGIS 산출물과
-차트입니다. HWP 파일의 내장 이미지를 추출해 보고서의 그림 번호대로 정리했습니다.
+*[한국어](README.ko.md)*
 
-| 파일 | 보고서 캡션 |
+QGIS output and charts from the 2024 report 「서울특별시 구별 흡연 부스 입지 선정」.
+Extracted from the images embedded in the HWP file and numbered as in the report.
+
+| File | Caption in the report |
 |---|---|
-| `fig03.png` | 그림 3. 구별 민원 수 비율 |
-| `fig04.png` | 그림 4. 구별 흡연율 |
-| `fig05.png` | 그림 5. 민원 수 비율과 구별 흡연율의 합 |
-| `fig06.png` | 그림 6. 서울시 그리드 |
-| `fig07.png` | 그림 7. 어린이집·유치원·학교 포인트 |
-| `fig08.png` | 그림 8. 도서관 포인트 |
-| `fig09.png` | 그림 9. 세 개 구 그리드 |
-| `fig10.png` | 그림 10. 시설 개수 누적 |
-| `fig11.png` | 그림 11. 강북구 시설 버퍼 |
-| `fig12.png` | 그림 12. 강북구 흡연 가능 영역 |
-| `fig13.png` | 그림 13. 강북구 단계 구분 |
-| `fig14.png` | 그림 14. 중랑구 단계 구분 |
-| `fig15.png` | 그림 15. 금천구 단계 구분 |
+| `fig03.png` | Figure 3. Complaint ratio by district |
+| `fig04.png` | Figure 4. Smoking rate by district |
+| `fig05.png` | Figure 5. Complaint ratio + smoking rate |
+| `fig06.png` | Figure 6. Seoul grid |
+| `fig07.png` | Figure 7. Daycare / kindergarten / school points |
+| `fig08.png` | Figure 8. Library points |
+| `fig09.png` | Figure 9. Grid across the three districts |
+| `fig10.png` | Figure 10. Accumulated facility counts |
+| `fig11.png` | Figure 11. Facility buffers, Gangbuk-gu |
+| `fig12.png` | Figure 12. Smokable area, Gangbuk-gu |
+| `fig13.png` | Figure 13. Choropleth, Gangbuk-gu |
+| `fig14.png` | Figure 14. Choropleth, Jungnang-gu |
+| `fig15.png` | Figure 15. Choropleth, Geumcheon-gu |
 
-## 포함하지 않은 그림
+## Not included
 
-- **그림 1·2** (간접흡연 경험 장소 설문) — 한국보건사회연구원 보고서에서
-  인용한 도표라 제3자 저작물입니다. 출처: 최은진, 「흡연과 간접흡연 경험에 따른
-  담배 규제 정책 요구도」, 한국보건사회연구원, 2019.
-- **로드뷰 캡처 9장** — 최종 입지 확인에 쓴 카카오맵 로드뷰 화면으로,
-  지도 서비스 제공사의 저작물입니다.
+- **Figures 1 and 2** (locations of secondhand smoke exposure) — charts quoted
+  from a Korea Institute for Health and Social Affairs report, so third-party
+  work. Source: 최은진, 「흡연과 간접흡연 경험에 따른 담배 규제 정책 요구도」,
+  Korea Institute for Health and Social Affairs, 2019.
+- **9 street-view captures** — Kakao Map roadview screenshots used to verify the
+  final sites; the map provider's material.
 
-두 종류 모두 인용 표기가 된 상태로 [`../original-report.pdf`](../original-report.pdf)
-안에는 남아 있습니다.
+Both remain inside [`../original-report.pdf`](../original-report.pdf) with their
+citations intact.
 
-## 배경 지도
+## Basemaps
 
-`fig06`~`fig12`, `fig09` 의 배경 지도는 QGIS 에서 불러온 지도 서비스 타일이며,
-해당 서비스의 저작권이 적용됩니다.
+The basemaps behind `fig06`–`fig12` are map service tiles loaded in QGIS and are
+subject to that service's copyright.

@@ -12,7 +12,7 @@
 > 구별 상위 입지 **9개 중 8개** 일치 · 테스트 60개 통과
 >
 > 파이프라인 결과를 2024년 분석 결과와 대조한 내용은
-> [`docs/validation-notes.md`](docs/validation-notes.md) 에 정리해 두었습니다.
+> [`docs/validation-notes.ko.md`](docs/validation-notes.ko.md) 에 정리해 두었습니다.
 
 ---
 
@@ -40,7 +40,7 @@
 7. 최종 입지      구별 상위 3개 셀 → 로드뷰 확인
 ```
 
-자세한 근거와 파라미터는 [`docs/methodology.md`](docs/methodology.md) 참고.
+자세한 근거와 파라미터는 [`docs/methodology.ko.md`](docs/methodology.ko.md) 참고.
 
 ---
 
@@ -73,7 +73,7 @@
 **입지별 신뢰도** — 가중치 5가지 × 정규화 5가지, 총 10가지 조합에서
 강북 **2760**, 중랑 **3440·3561**, 금천 **1331** 은 예외 없이 선정됩니다.
 강북 2759와 중랑 3443은 9번, 반면 금천 1269는 6번, 1517은 3번만 등장합니다.
-9곳의 근거 강도가 서로 다릅니다 — [`docs/weighting-analysis.md`](docs/weighting-analysis.md).
+9곳의 근거 강도가 서로 다릅니다 — [`docs/weighting-analysis.ko.md`](docs/weighting-analysis.ko.md).
 
 <img src="docs/output-samples/ko/weight_comparison.png" width="620">
 
@@ -206,13 +206,13 @@ id       col_index × 61 + row_index + 1
 - **랜덤 포레스트 성능 지표는 다시 계산할 수 없습니다.** 학습에 쓴 종속변수
   테이블이 유실됐습니다. 기본 가중치는 보고서가 확정한 변수 중요도를 그대로
   쓰며, `rf` 방식은 타깃을 명시적으로 재정의한 별개의 모델입니다. 자세한 내용은
-  [`docs/validation-notes.md`](docs/validation-notes.md).
+  [`docs/validation-notes.ko.md`](docs/validation-notes.ko.md).
 - **흡연 수요량 정의가 취약합니다.** 민원 비율(0.006~0.171)과 흡연율(11.7~20.3)을
   정규화 없이 더해 흡연율이 순위를 지배합니다. 보고서 6장에서도 같은 점을
   지적했습니다.
 - **금연구역 버퍼 단계는 기본 실행에서 건너뜁니다.** 시설 포인트 좌표가
   남아있지 않아서입니다. 연산은 구현돼 있고 `data/raw/points/` 에 CSV를 넣으면
-  자동으로 켜집니다.
+  자동으로 켜집니다 ([`안내`](data/raw/points/README.ko.md)).
 - **부지 경계 대신 포인트 근사를 씁니다.** 학교·병의원 등의 경계 폴리곤이 있으면
   실제 부지를 따라 금연구역을 그릴 수 있습니다.
 
@@ -221,4 +221,4 @@ id       col_index × 61 + row_index + 1
 ## 라이선스
 
 코드는 [MIT](LICENSE). 보고서 PDF와 그림은 저작자(위 3인)의 저작물이며,
-데이터는 각 제공기관의 이용약관을 따릅니다 ([`data/README.md`](data/README.md)).
+데이터는 각 제공기관의 이용약관을 따릅니다 ([`data/README.ko.md`](data/README.ko.md)).

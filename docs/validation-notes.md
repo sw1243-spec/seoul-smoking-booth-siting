@@ -1,203 +1,220 @@
-# 검증 노트
+# Validation notes
 
-파이프라인 결과를 2024년 QGIS 분석 결과와 대조한 기록입니다.
-**무엇이 일치하고, 무엇이 일치하지 않으며, 왜 그런지** 를 남겨 결과를
-검증 가능하게 만드는 것이 목적입니다.
+*[한국어](validation-notes.ko.md)*
+
+A record of checking the pipeline output against the 2024 QGIS results.
+The point is to make the results verifiable by writing down **what matches, what
+does not, and why**.
 
 ---
 
-## 요약
+## Summary
 
-| 항목 | 결과 |
+| Item | Result |
 |---|---|
-| 자치구 선정 (강북·중랑·금천) | ✅ 완전 일치 |
-| 격자 좌표 검증 (298개 셀) | ✅ 오차 0.000000 m |
-| 점수 산식 (Σ 가중치 × 개수) | ✅ 일치 확인 |
-| 구별 상위 3개 셀 | ⚠️ **8 / 9** 일치 |
-| 랜덤 포레스트 성능 지표 | ❌ 계산 불가 (타깃 데이터 유실) |
-| 금연구역 버퍼 → 흡연 가능 영역 | ⏸️ 보류 (포인트 레이어 유실) |
+| District selection (Gangbuk · Jungnang · Geumcheon) | ✅ exact match |
+| Grid coordinates (298 cells) | ✅ 0.000000 m error |
+| Score formula (Σ weight × count) | ✅ confirmed |
+| Top 3 cells per district | ⚠️ **8 / 9** match |
+| Random forest performance figures | ❌ not computable (target data lost) |
+| No-smoking buffers → smokable area | ⏸️ on hold (point layer lost) |
 
 ---
 
-## 1. 일치하는 것
+## 1. What matches
 
-### 자치구 선정 — 완전 일치
+### District selection — exact
 
-민원 건수와 흡연율로 다시 계산해 강북구(20.308929) · 중랑구(18.528316) ·
-금천구(18.417838) 순위가 그대로 나옵니다.
+Recomputing from complaint counts and smoking rates reproduces the ranking:
+Gangbuk-gu (20.308929) · Jungnang-gu (18.528316) · Geumcheon-gu (18.417838).
 
-### 격자 정의 — 오차 0
+### Grid definition — zero error
 
-격자는 다음과 같이 정의돼 있습니다.
+The grid is defined as:
 
 ```
-원점 (179191.376, 466863.5442) · 셀 500m · id = col × 61 + row + 1
+origin (179191.376, 466863.5442) · cell 500 m · id = col × 61 + row + 1
 ```
 
-이 정의로 계산한 좌표가 298개 셀 전부에서 데이터의 `left/top/right/bottom` 과
-오차 0으로 일치합니다. `tests/test_grid.py` 가 매 실행마다 검증합니다.
+Coordinates computed from this definition match the data's
+`left/top/right/bottom` for all 298 cells with zero error.
+`tests/test_grid.py` verifies this on every run.
 
-### 점수 산식 — 일치 확인
+### Score formula — confirmed
 
-점수는 변수 중요도를 **원시 개수에 그대로 곱해** 계산합니다. 정규화 방식
-(min-max / z-score / √ / log1p)을 각각 적용해 비교한 결과, 원시 개수를 쓰는
-경우에만 보고서의 상위 셀과 점수 스케일이 그대로 나옵니다.
-`score_grid(..., normalize=...)` 로 직접 확인할 수 있습니다.
+The report only states that "the feature importance is multiplied by each
+facility count", without specifying whether the counts were normalized. Comparing
+each normalization option (min-max / z-score / √ / log1p) shows that only raw
+counts reproduce the report's top cells and score scale.
+`score_grid(..., normalize=...)` lets you check this directly.
 
-### 상위 셀 — 9개 중 8개
+### Top cells — 8 of 9
 
-| 구 | 2024년 결과 | 파이프라인 | 결과 |
+| District | 2024 result | Pipeline | Outcome |
 |---|---|---|---|
-| 강북구 | 2759, 2760, 2820 | 2759, 2760, 2820 | ✅ 순서까지 일치 |
-| 중랑구 | 3561, 3440, 3443 | 3440, 3561, 3443 | ⚠️ 같은 셀, 1·2위 순서 반대 |
-| 금천구 | 1269, 1517, 1331 | 1269, 1331, 1455 | ⚠️ 2개 일치, 1517 누락 |
+| Gangbuk-gu | 2759, 2760, 2820 | 2759, 2760, 2820 | ✅ same, in order |
+| Jungnang-gu | 3561, 3440, 3443 | 3440, 3561, 3443 | ⚠️ same cells, 1st/2nd swapped |
+| Geumcheon-gu | 1269, 1517, 1331 | 1269, 1331, 1455 | ⚠️ 2 match, 1517 missing |
 
-**교차 검증**: 강북구 2759번 셀의 중심 좌표를 WGS84로 변환하면
-(127.0220, 37.6406) — 보고서 로드뷰 캡처에 찍힌 "서울 강북구 수유동 한천로148길"
-과 일치합니다. 격자 정의와 좌표계가 맞다는 독립적인 증거입니다.
+**Cross-check**: converting the centroid of Gangbuk cell 2759 to WGS84 gives
+(127.0220, 37.6406) — the same spot as the street-view capture labelled
+"Hancheon-ro 148-gil, Suyu-dong, Gangbuk-gu" in the report. That is independent
+evidence that the grid definition and CRS are right.
 
-### 차이의 원인
+### Why the scores differ slightly
 
-점수 값이 보고서보다 미세하게 높거나 낮습니다 (예: 2759번 보고서 19.561172 →
-파이프라인 20.028170). 어긋나는 방향이 셀마다 달라 단순 스케일 차이는 아닙니다.
+Score values run marginally above or below the report (e.g. cell 2759: report
+19.561172 → pipeline 20.028170). The direction varies by cell, so it is not a
+simple scale factor.
 
-남아있는 개수 엑셀의 수정일은 **2024-12-16**, 보고서 최종본은 **2024-12-19**
-입니다. 그 사이에 시설 데이터를 갱신했거나, 버퍼로 잘라낸 '흡연 가능 영역'
-기준으로 개수를 다시 셌을 가능성이 큽니다. 후자라면 버퍼에 걸린 시설이
-빠지면서 셀마다 다른 방향으로 값이 움직이는 것이 자연스럽습니다.
+The surviving count spreadsheets were last modified **2024-12-16**; the final
+report is dated **2024-12-19**. In between, the facility data was probably
+refreshed, or counts were recomputed against the buffer-clipped smokable area.
+The latter would naturally move values in different directions per cell as
+buffered-out facilities drop away.
 
-금천구 1517번의 차이가 가장 큰데(보고서 14.038206 vs 파이프라인 6.620498), 이
-셀에서 시설 개수가 크게 바뀌었다는 뜻입니다.
+Geumcheon 1517 differs most (report 14.038206 vs pipeline 6.620498), meaning its
+facility counts changed substantially.
 
 ---
 
-## 2. 계산할 수 없는 것
+## 2. What cannot be computed
 
-### 랜덤 포레스트 성능 지표 — 타깃 데이터 유실
+### Random forest performance figures — target data lost
 
-보고서 표 3의 수치:
+Report table 3:
 
-| 지표 | 초기 모델 | 최적화 모델 |
+| Metric | Baseline model | Tuned model |
 |---|---|---|
 | RMSE | 40,105 | 34,875 |
 | R² | 0.783 | 0.836 |
 
-**이 수치는 남아있는 데이터로 다시 계산할 수 없습니다.**
+**These figures cannot be recomputed from the surviving data.**
 
-그리드 개수 파일에는 종속변수 컬럼이 없습니다. 14개 시설 컬럼은
-'수요 변수 11개 + 청소년 시설 3개'로 정확히 나뉘어 남는 열이 하나도 없습니다.
-RMSE가 40,105라면 타깃 값의 스케일이 10⁴~10⁵ 수준이어야 하는데, 보고서 2장의
-수집 데이터 목록에도 그런 규모의 변수(유동인구·생활인구 등)는 없습니다.
-별도 타깃 테이블이 있었고 유실된 것으로 보입니다.
+The grid count files contain no dependent-variable column. The 14 facility
+columns split exactly into "11 demand variables + 3 youth facilities", leaving
+nothing spare. An RMSE of 40,105 implies target values on the order of 10⁴–10⁵,
+and nothing of that magnitude (floating population, de-facto population, etc.)
+appears in the data list in section 2 of the report either. A separate target
+table almost certainly existed and was lost.
 
-**대응**
+**What this repository does instead**
 
-1. 기본 가중치는 보고서 표 4의 **확정 중요도**(`report`)를 씁니다. 이 값을
-   쓰면 최종 결과가 그대로 나오므로, 모델을 다시 학습시킬 필요 자체가 없습니다.
-2. `rf` 방식은 **타깃을 명시적으로 재정의**해 제공합니다 — 보고서 본문의 정의
-   ("흡연 수요량을 예측")를 그대로 따라 그리드가 속한 구의 흡연 수요량
-   (민원 비율 + 흡연율)을 종속변수로 씁니다. 2024년 타깃과 다르므로 성능 지표도
-   다릅니다.
+1. The default weights are the **published importances** (`report`) from table 4.
+   Using them reproduces the final result, so there is no need to retrain
+   anything.
+2. The `rf` method **redefines the target explicitly** — following the report's
+   own wording ("predicting smoking demand"), it uses the demand value of the
+   district a cell belongs to (complaint ratio + smoking rate). That differs from
+   the 2024 target, so the metrics differ too.
 
-   | 모델 | n_estimators | max_depth | RMSE | R² |
+   | Model | n_estimators | max_depth | RMSE | R² |
    |---|---|---|---|---|
-   | 초기 | 100 | 제한 없음 | 0.6015 | 0.5589 |
-   | 최적화 | 200 | 5 | 0.6930 | 0.4146 |
+   | Baseline | 100 | none | 0.6015 | 0.5589 |
+   | Tuned | 200 | 5 | 0.6930 | 0.4146 |
 
-   타깃이 구 단위 상수라 셀 단위 변별력이 없어 R²가 낮습니다. **이 방식의 결과를
-   보고서 표 3의 성능으로 읽으면 안 됩니다.**
-3. 종속변수가 아예 필요 없는 `entropy`(엔트로피 가중법)를 비교군으로 넣었습니다.
-   타깃이 유실된 데이터에는 방법론적으로 더 정직한 선택지입니다.
-4. 어떤 가중치를 쓰든 상위 셀이 크게 안 바뀐다는 것을 민감도 분석으로
-   보였습니다 ([methodology.md](methodology.md) 7단계). 모델을 그대로 다시 만들지
-   못해도 결론은 유지된다는 뜻입니다.
+   The target is constant within a district, so it has no cell-level
+   discriminative power and R² is low. **Do not read these as the performance in
+   report table 3.**
+3. `entropy` weighting, which needs no dependent variable at all, is included for
+   comparison. For data whose target is lost, it is the methodologically more
+   honest option.
+4. Sensitivity analysis shows the top cells barely move whichever weighting is
+   used ([methodology.md](methodology.md), step 7) — the conclusion holds even
+   though the model cannot be rebuilt as it was.
 
-### 금연구역 버퍼 — 포인트 레이어 유실
+### No-smoking buffers — point layer lost
 
-시설별 포인트 좌표가 남아있지 않습니다 (그리드 단위 집계 개수만 보존).
-`src/smoking_booth/exclusion.py` 에 연산은 전부 구현해 두었고,
-`data/raw/points/` 에 CSV를 넣으면 자동으로 켜집니다.
-
----
-
-## 3. 보고서에서 발견한 오타
-
-코드로 옮기는 과정에서 확인된 것들입니다.
-
-### 표 4 — 주차장 변수 중요도
-
-표 4에는 주차장이 **0.45455**로 적혀 있습니다. 이 값을 쓰면 11개 중요도의
-합이 1.36이 되어 변수 중요도의 정의에 어긋납니다. 6장 요약에는 같은 값이
-**0.045455**로 적혀 있고, 이 값을 쓰면 합계가 1.000010이 됩니다.
-소수점 위치 오타로 판단해 0.045455를 사용했습니다.
-
-실제로 0.45455를 쓰면 주차장 105개가 있는 금천구 1269번 셀의 점수가 54.01로
-치솟아 보고서의 18.90과 크게 어긋납니다. 0.045455 쪽이 맞습니다.
-
-### 표 7 vs 표 8 — 금천구 그리드 번호
-
-같은 입지가 표 7에는 **1269번**, 표 8에는 **1259번**으로 적혀 있습니다.
-점수(18.901853)가 동일하므로 같은 셀입니다. 개수 데이터에 1259번 셀이 존재하지
-않아 **1269번**이 맞습니다.
-
-### 본문 — 버스정류장 중요도 표기
-
-4장 본문에 초기 모델의 상위 변수를 "버스 정류장(117%)"이라고 적었습니다.
-11.7%의 오타입니다.
-
-### 본문 — 그림 번호 참조
-
-4장 본문이 "그림 1을 보면 구별 민원 수 비율은…", "그림 2를 보면 구별 흡연율은…"
-이라고 쓰고 있으나, 실제 해당 그림은 그림 3·4·5입니다. 그림 1·2는 간접흡연
-설문 결과입니다.
-
-### 민원 데이터 — 반올림 표시 차이
-
-`민원수+흡연율.xlsx` 의 성동구 행에서 `Result` 컬럼 값이 분자/분모를 다시
-계산한 값과 2.7 × 10⁻⁷ 만큼 다릅니다. 표시 자릿수 반올림 수준이라 결과에
-영향은 없지만, 파이프라인은 저장된 값을 믿지 않고 항상 분자/분모에서 다시
-계산합니다.
+Per-facility point coordinates no longer exist (only grid-level aggregate
+counts survive). The operations are fully implemented in
+`src/smoking_booth/exclusion.py` and switch on automatically once CSVs are
+placed in `data/raw/points/`.
 
 ---
 
-## 4. 보고서가 밝힌 한계
+## 3. Errata found in the report
 
-보고서 6장에서 직접 지적한 내용으로, 검증 과정에서도 그대로 확인됐습니다.
+Things confirmed while porting the analysis to code.
 
-1. **흡연 수요량 정의의 취약성** — 민원율과 흡연율을 정규화 없이 단순 합산해
-   스케일이 큰 흡연율이 순위를 지배합니다. 파이프라인은 두 항의 기여도를
-   `share_complaint` / `share_smoking_rate` 로 출력해 이 편향을 드러냅니다.
-2. **민원 중복 미제거** — '흡연·금연·담배' 키워드로 검색한 건수를 중복 제거
-   없이 합산했습니다. 원자료가 집계 상태로만 남아있어 지금도 보정할 수 없습니다.
-3. **포인트 기반 근사** — 어린이집·학교·병의원·도서관의 부지 경계 폴리곤 대신
-   대표 포인트에 고정 반경 버퍼를 썼습니다. 경계 벡터 데이터가 있으면 실제
-   부지 경계를 따라 금연구역을 그릴 수 있습니다.
+### Table 4 — parking lot importance
+
+Table 4 lists parking lots at **0.45455**. With that value the 11 importances sum
+to 1.36, which contradicts the definition of feature importance. The section 6
+summary gives the same value as **0.045455**, which brings the sum to 1.000010.
+Treating it as a misplaced decimal point, 0.045455 is used.
+
+Using 0.45455 would push Geumcheon cell 1269 — which has 105 parking lots — to a
+score of 54.01, far from the report's 18.90. 0.045455 is the correct one.
+
+### Table 7 vs table 8 — Geumcheon cell number
+
+The same site appears as **1269** in table 7 and **1259** in table 8. The score
+(18.901853) is identical, so it is the same cell. No cell 1259 exists in the
+count data, so **1269** is correct.
+
+### Body text — bus stop importance
+
+Section 4 gives the baseline model's top variable as "bus stop (117%)". This is a
+typo for 11.7%.
+
+### Body text — figure references
+
+Section 4 says "figure 1 shows the complaint ratio by district" and "figure 2
+shows the smoking rate by district", but those are actually figures 3, 4 and 5.
+Figures 1 and 2 are the secondhand-smoke survey results.
+
+### Complaint data — rounding discrepancy
+
+In `민원수+흡연율.xlsx`, the Seongdong-gu row's `Result` value differs from the
+recomputed numerator/denominator by 2.7 × 10⁻⁷. That is display rounding and has
+no effect on results, but the pipeline never trusts the stored value and always
+recomputes from numerator and denominator.
 
 ---
 
-## 5. 2024년 작업에서 개선한 점
+## 4. Limitations stated in the report
 
-| # | 2024년 | 현재 |
+Raised in section 6 of the report itself, and confirmed again during validation.
+
+1. **Fragile demand definition** — complaint ratio and smoking rate are summed
+   without normalization, so the larger-scale smoking rate dominates the ranking.
+   The pipeline exposes each term's share via `share_complaint` /
+   `share_smoking_rate`.
+2. **Duplicate complaints not removed** — counts searched by the keywords
+   '흡연 / 금연 / 담배' were summed without deduplication. The source data survives
+   only in aggregate form, so this still cannot be corrected.
+3. **Point-based approximation** — fixed-radius buffers around representative
+   points stand in for the property boundaries of daycares, schools, clinics and
+   libraries. Boundary vector data would let the no-smoking zones follow actual
+   property lines.
+
+---
+
+## 5. Improvements over the 2024 workflow
+
+| # | 2024 | Now |
 |---|---|---|
-| 1 | EPSG:4326(도)에서 버퍼링, 10m→0.000101도로 환산 | EPSG:5181(미터)에서 직접 버퍼링 — 환산·왜곡 없음 |
-| 2 | QGIS GUI 수작업 + 스프레드시트 | `python scripts/run_pipeline.py` 한 줄 |
-| 3 | 파라미터가 조작 과정에 흩어져 있음 | `config.yaml` 한 곳에 집약 |
-| 4 | 가중치 산출 방식 1개, 타깃 불명확 | 4개 방식 + 타깃 명시 + 민감도 분석 |
-| 5 | 격자 정의가 프로젝트 파일에 묶여 있음 | 코드로 정의, 테스트로 검증 |
-| 6 | 검증 절차 없음 | 테스트 44개 (2024년 결과 대조 포함) |
-| 7 | 결과가 문서 안 표로만 존재 | CSV · GeoJSON · PNG · 인터랙티브 HTML 지도 |
+| 1 | Buffering in EPSG:4326 (degrees), 10 m → 0.000101° | Buffering directly in EPSG:5181 (metres) — no conversion, no distortion |
+| 2 | QGIS GUI plus spreadsheets | `python scripts/run_pipeline.py`, one line |
+| 3 | Parameters scattered across manual steps | Consolidated in `config.yaml` |
+| 4 | One weighting method, unclear target | Four methods + explicit target + sensitivity analysis |
+| 5 | Grid definition tied to the project file | Defined in code, verified by tests |
+| 6 | No verification step | 60 tests, including comparison against the 2024 results |
+| 7 | Results only as tables in a document | CSV · GeoJSON · PNG · interactive HTML map |
 
-### 버퍼 좌표계 문제 상세
+### Buffer CRS problem in detail
 
-10m → 0.000101도, 60m → 0.000609도 환산은 약 99,000 m/도 를 가정한 값입니다
-(서울 위도에서 위도 1도 ≈ 111.0 km, 경도 1도 ≈ 88.3 km 의 기하평균).
-도 단위로 등방 버퍼를 걸면 실제 지상 거리는 방향마다 달라집니다.
+Converting 10 m → 0.000101° and 60 m → 0.000609° assumes roughly 99,000 m per
+degree — the geometric mean of a degree of latitude (≈111.0 km) and a degree of
+longitude (≈88.3 km) at Seoul's latitude. Applying an isotropic buffer in degrees
+produces different real ground distances by direction.
 
-| 의도한 반경 | 실제 동서 | 실제 남북 |
+| Intended radius | Actual east–west | Actual north–south |
 |---|---|---|
 | 10 m | 8.9 m | 11.2 m |
 | 60 m | 53.8 m | 67.6 m |
 
-학교 60m 버퍼가 동서로는 53.8m라, 근거였던 절대보호구역 50m + 포인트 보정 10m
-를 동서 방향에서는 충족하지 못합니다. 그리드 데이터가 이미 EPSG:5181(미터)이라
-지금은 환산 없이 미터로 직접 버퍼링합니다.
+The 60 m school buffer therefore reaches only 53.8 m east–west, short of the
+50 m protection zone plus 10 m point allowance it was based on. The grid data is
+already in EPSG:5181 (metres), so buffering now happens in metres with no
+conversion.

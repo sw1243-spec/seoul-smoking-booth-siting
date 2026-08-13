@@ -1,31 +1,35 @@
-# 시설 포인트 레이어 (선택)
+# Facility point layers (optional)
 
-이 폴더는 비어 있어도 파이프라인이 돌아갑니다. 파일을 넣으면
-**금연구역 버퍼 → 흡연 가능 영역** 단계가 자동으로 켜집니다.
+*[한국어](README.ko.md)*
 
-## 파일 이름
+The pipeline runs fine with this folder empty. Adding files switches on the
+**no-smoking buffers → smokable area** step automatically.
 
-버퍼 대상 시설의 이름을 그대로 파일명으로 씁니다 (`config.yaml` 의 `buffers_m` 키).
+## File names
+
+Use the facility name as the file name, exactly as it appears under `buffers_m`
+in `config.yaml`.
 
 ```
 data/raw/points/
-├─ 어린이집.csv      # 버퍼 60m
-├─ 유치원.csv        # 버퍼 60m
-├─ 초중고.csv        # 버퍼 60m
-├─ 도서관.csv        # 버퍼 10m
-├─ 병의원.csv        # 버퍼 10m
-├─ 버스정류장.csv    # 버퍼 10m
-└─ 지하철역.csv      # 버퍼 10m
+├─ 어린이집.csv      # 60 m buffer  (daycare)
+├─ 유치원.csv        # 60 m buffer  (kindergarten)
+├─ 초중고.csv        # 60 m buffer  (K-12 school)
+├─ 도서관.csv        # 10 m buffer  (library)
+├─ 병의원.csv        # 10 m buffer  (clinic / hospital)
+├─ 버스정류장.csv    # 10 m buffer  (bus stop)
+└─ 지하철역.csv      # 10 m buffer  (subway station)
 ```
 
-일부만 넣어도 됩니다. 있는 것만 버퍼링합니다.
+A partial set is fine — only what is present gets buffered.
 
-## 형식
+## Format
 
-**CSV** — 위경도(WGS84) 컬럼이 있으면 됩니다. 아래 이름 중 아무거나 인식합니다.
+**CSV** — any longitude/latitude columns (WGS84). Any of these names are
+recognized:
 
-- 경도: `lon`, `lng`, `longitude`, `경도`, `x`, `X`
-- 위도: `lat`, `latitude`, `위도`, `y`, `Y`
+- Longitude: `lon`, `lng`, `longitude`, `경도`, `x`, `X`
+- Latitude: `lat`, `latitude`, `위도`, `y`, `Y`
 
 ```csv
 name,lon,lat
@@ -33,25 +37,25 @@ name,lon,lat
 번동초등학교,127.0295,37.6338
 ```
 
-**GeoJSON** — `<시설명>.geojson` 을 넣어도 됩니다. 좌표계는 파일에 선언된 것을
-그대로 읽어 내부 작업 좌표계(EPSG:5181)로 변환합니다.
+**GeoJSON** — `<facility>.geojson` also works. Whatever CRS the file declares is
+read and reprojected to the internal working CRS (EPSG:5181).
 
-## 켜지면 달라지는 것
+## What switching it on changes
 
-1. `outputs/geo/no_smoking_buffers.geojson` — 금연구역 버퍼 합집합
-2. `data/processed/grid_scores.csv` 에 컬럼 두 개 추가
-   - `smokable_ratio` — 셀 면적 중 흡연 가능한 면적의 비율 (0~1)
-   - `score_adjusted` — `score × smokable_ratio`.
-     점수는 높은데 설치할 자리가 실제로 없는 셀을 걸러냅니다.
+1. `outputs/geo/no_smoking_buffers.geojson` — the union of all no-smoking buffers
+2. Two extra columns in `data/processed/grid_scores.csv`
+   - `smokable_ratio` — fraction of the cell's area where smoking is allowed (0–1)
+   - `score_adjusted` — `score × smokable_ratio`, which filters out cells that
+     score well but have nowhere left to actually put a booth
 
-## 버퍼 반경의 근거
+## Basis for the buffer radii
 
-| 시설 | 반경 | 근거 |
+| Facility | Radius | Basis |
 |---|---|---|
-| 어린이집·유치원·초중고 | 60m | 교육환경보호법 8조 절대보호구역 50m + 포인트 표기 보정 10m |
-| 도서관·병의원 | 10m | 부지 전체가 금연구역이나 포인트만 있어 10m로 근사 |
-| 버스정류장·지하철역 | 10m | 서울시 조례상 출입구 반경 10m 금연구역 |
+| Daycare, kindergarten, K-12 | 60 m | Educational Environment Protection Act art. 8 — 50 m absolute protection zone, plus 10 m to allow for point representation |
+| Library, clinic/hospital | 10 m | Whole property is a no-smoking zone, but only points are available, so 10 m approximates it |
+| Bus stop, subway station | 10 m | Seoul ordinance — 10 m radius around entrances |
 
-> 2024년에는 EPSG:4326(도 단위)에서 버퍼를 걸어야 해서 위도 37도 기준으로
-> 10m → 0.000101도, 60m → 0.000609도로 환산해 넣었습니다. 지금은
-> EPSG:5181(미터)에서 직접 버퍼링하므로 환산 오차가 없습니다.
+> In 2024 the buffering had to happen in EPSG:4326 (degrees), so 10 m was entered
+> as 0.000101° and 60 m as 0.000609° at latitude 37. This repository buffers
+> directly in EPSG:5181 (metres), so there is no conversion error.

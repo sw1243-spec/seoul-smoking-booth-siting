@@ -1,191 +1,207 @@
-# 방법론
+# Methodology
 
-「서울특별시 구별 흡연 부스 입지 선정」(2024)의 분석 절차와,
-이를 코드로 정리하면서 바꾼 지점을 함께 적었습니다.
+*[한국어](methodology.ko.md)*
 
----
-
-## 문제 정의
-
-서울의 금연구역은 공공데이터포털 기준 약 1만 개인데 실외 흡연시설은 82개뿐입니다.
-서울연구원 설문에서 흡연자가 지정 구역 밖에서 흡연하는 이유 1위는
-"흡연 구역을 찾기 어려워서"(87.5%)였고, 응답자의 약 50%는 흡연 부스를
-본 적도 쓴 적도 없다고 답했습니다.
-
-부스를 수요가 있는 모든 곳에 놓을 예산과 부지는 없습니다. 게다가 현행 제도상
-설치 여부는 장소 소유자·점유자·관리자의 자발적 판단에 맡겨져 있습니다.
-그래서 **어디에 먼저 놓아야 효과가 큰지**를 데이터로 정하는 것이 이 분석의 목표입니다.
+The analysis procedure of 「서울특별시 구별 흡연 부스 입지 선정」 (2024), together
+with the points that changed when it was written up as code.
 
 ---
 
-## 1단계 · 분석 대상 자치구 선정
+## The problem
+
+Seoul has roughly 10,000 no-smoking zones on the national open-data portal, but
+only 82 outdoor smoking facilities. In a Seoul Institute survey, the top reason
+smokers light up outside designated areas was *"the designated areas are hard to
+find"* (87.5%), and about half of respondents had never seen or used a smoking
+booth at all.
+
+There is no budget or land to place a booth wherever demand exists. On top of
+that, current rules leave installation to the voluntary judgement of whoever owns,
+occupies or manages the site. So the goal here is to decide **where a booth does
+the most good first**, from data.
+
+---
+
+## Step 1 · Selecting the districts
 
 ```
-흡연 수요량 = (흡연 관련 민원 건수 / 전체 민원 건수) + 구별 흡연율
+smoking demand = (smoking-related complaints ÷ total complaints) + district smoking rate
 ```
 
-민원 건수를 전체 민원 수로 나눈 것은 인구가 많아 민원 자체가 많은 구를
-보정하기 위해서입니다. 상위 3개 구를 분석 대상으로 삼습니다.
+Dividing by total complaints is meant to adjust for districts that simply file
+more complaints because more people live there. The top three districts become
+the study area.
 
-| 순위 | 자치구 | 민원 비율 | 흡연율(%) | 흡연 수요량 |
+| Rank | District | Complaint ratio | Smoking rate (%) | Demand |
 |---|---|---|---|---|
-| 1 | 강북구 | 0.008929 | 20.3 | **20.308929** |
-| 2 | 중랑구 | 0.028316 | 18.5 | **18.528316** |
-| 3 | 금천구 | 0.017838 | 18.4 | **18.417838** |
-| 4 | 관악구 | 0.010381 | 17.3 | 17.310381 |
-| 5 | 서대문구 | 0.021911 | 17.2 | 17.221911 |
+| 1 | Gangbuk-gu | 0.008929 | 20.3 | **20.308929** |
+| 2 | Jungnang-gu | 0.028316 | 18.5 | **18.528316** |
+| 3 | Geumcheon-gu | 0.017838 | 18.4 | **18.417838** |
+| 4 | Gwanak-gu | 0.010381 | 17.3 | 17.310381 |
+| 5 | Seodaemun-gu | 0.021911 | 17.2 | 17.221911 |
 
-> **한계 (보고서 6장에서도 직접 지적)**
-> 민원 비율은 0.006~0.171 범위인데 흡연율은 11.7~20.3 범위입니다. 두 값을
-> 정규화 없이 더하면 흡연율이 순위를 사실상 결정합니다. 실제로 민원 비율 1위인
-> 서초구(0.171)는 흡연율이 낮아 최종 22위입니다.
-> 파이프라인은 `share_complaint` / `share_smoking_rate` 컬럼으로 각 항의
-> 기여도를 함께 출력해 이 편향을 눈에 보이게 합니다.
+> **Limitation (raised in section 6 of the report itself)**
+> The complaint ratio spans 0.006–0.171 while the smoking rate spans 11.7–20.3.
+> Summing them without normalization lets the smoking rate decide the ranking
+> outright. Seocho-gu, first by complaint ratio (0.171), ends up 22nd because its
+> smoking rate is low.
+> The pipeline emits `share_complaint` / `share_smoking_rate` so this bias is
+> visible rather than buried.
 
 ---
 
-## 2단계 · 500m 격자
+## Step 2 · The 500 m grid
 
-서울시 행정구역 경계 위에 가로·세로 500m 격자를 얹고, 대상 3개 구에 걸치는
-셀만 남깁니다 (강북 127 + 중랑 95 + 금천 76 = **298개 셀**).
+A 500 m × 500 m grid is laid over the Seoul administrative boundary, and only
+cells intersecting the three target districts are kept
+(Gangbuk 127 + Jungnang 95 + Geumcheon 76 = **298 cells**).
 
-500m를 고른 근거: 질병관리청 기준 간접흡연 노출 예방 건강거리가 10m이고,
-500m는 도보 약 10분 거리라 부스 접근성을 따지기에 적당하다고 판단.
+Why 500 m: the KDCA health distance for avoiding secondhand smoke exposure is
+10 m, and 500 m is roughly a 10-minute walk — a reasonable radius for judging
+whether a booth is actually reachable.
 
-### 격자 정의
+### Grid definition
 
-격자는 아래와 같이 정의됩니다. 코드에 명세돼 있어 서울 전역 어디든 다시
-생성할 수 있습니다.
+The grid is defined as follows. It is specified in code, so any part of Seoul can
+be regenerated on demand.
 
 ```
-좌표계   EPSG:5181 (Korea 2000 / Central Belt, 중부원점, 단위 m)
-원점     (179191.376, 466863.5442)   ← 좌상단
-셀 크기  500 m
-id       col_index × 61 + row_index + 1
-left     origin_x + col_index × 500
-top      origin_y − row_index × 500
+CRS     EPSG:5181 (Korea 2000 / Central Belt, metres)
+Origin  (179191.376, 466863.5442)   ← top-left
+Cell    500 m
+id      col_index × 61 + row_index + 1
+left    origin_x + col_index × 500
+top     origin_y − row_index × 500
 ```
 
-테스트가 298개 셀 전부에 대해 이 정의를 검증하며 **오차 0.000000 m** 입니다
-(`tests/test_grid.py`). `grid.seoul_grid()` 로 서울 전역 격자를 생성할 수 있습니다.
+The test suite checks this definition against all 298 cells and matches with
+**0.000000 m** error (`tests/test_grid.py`). `grid.seoul_grid()` generates the
+full Seoul grid.
 
 ---
 
-## 3단계 · 시설 변수
+## Step 3 · Facility variables
 
-셀 안에 들어있는 시설 개수를 셉니다.
+Facilities are counted per cell.
 
-**수요 변수 11종** — 점수 계산에 사용
+**11 demand variables** — used in scoring
 
-| 분류 | 시설 | 선정 이유 |
+| Group | Facilities | Why |
 |---|---|---|
-| 금연구역 인접 | 도서관, 병의원 | 부지 전체가 금연구역 → 외부에 수요가 몰림 |
-| 유동인구 | 버스정류장, 지하철역, 공원 | 유동인구가 많아 수요도 높음 |
-| 흡연 공간 유형 | 주차장 | 「흡연자의 행태분석을 통한 흡연위치 및 흡연공간의 유형에 관한 연구」(2020)에서 실제 흡연 공간을 자투리 공간·주차장·건물 사이 3유형으로 분류. 이 중 위치 특정이 쉬운 주차장을 채택 |
-| 유해시설 | PC방, 노래방, 단란주점, 유흥주점, 숙박업 | 흡연 수요가 집중되는 상업시설 |
+| Adjacent to no-smoking zones | Library, clinic/hospital | The whole property is a no-smoking zone, so demand piles up just outside |
+| Foot traffic | Bus stop, subway station, park | High footfall implies high demand |
+| Observed smoking spaces | Parking lot | A 2020 study of smoker behaviour classified real smoking spaces into leftover space, parking lots, and gaps between buildings; parking lots were adopted as the one easiest to locate |
+| Nightlife | Internet café, karaoke, small bar, nightlife bar, lodging | Commercial venues where smoking demand concentrates |
 
-**제외 변수 3종** — 어린이집, 유치원, 초·중·고
+**3 excluded variables** — daycare, kindergarten, K-12 school
 
-청소년 시설은 수요 예측에서 뺐습니다. 20세 이전에 흡연을 시작하면 니코틴
-의존도가 더 높아진다는 연구가 있고, 청소년 시설 주변에 부스를 두지 않는 것이
-공공 정책 방향과 맞다고 판단했기 때문입니다. 다만 **금연구역 버퍼에는 그대로
-사용**합니다.
+Youth facilities were left out of demand estimation. Starting to smoke before 20
+is associated with stronger nicotine dependence, and keeping booths away from
+youth facilities aligns with public policy. They are, however, **still used for
+the no-smoking buffers**.
 
 ---
 
-## 4단계 · 가중치 산출
+## Step 4 · Deriving weights
 
-2024년 분석은 랜덤 포레스트 회귀를 학습시킨 뒤 **변수 중요도**를 가중치로 썼습니다.
-모델의 예측값 자체는 쓰지 않습니다.
+The 2024 analysis trained a random forest regressor and used its **feature
+importances** as weights. The model's predictions were never used.
 
-이 저장소는 가중치 산출을 교체 가능한 전략으로 만들어 4가지를 제공합니다.
+Here weight derivation is a swappable strategy with four options.
 
-| 방식 | 설명 | 종속변수 필요 |
+| Method | Description | Needs a target |
 |---|---|---|
-| `report` | 보고서 표 4의 확정 중요도 (**기본값**) | 불필요 |
-| `rf` | 랜덤 포레스트 변수 중요도 | 필요 |
-| `entropy` | 엔트로피 가중법 (MCDM 객관적 가중법) | 불필요 |
-| `equal` | 균등 가중 (기준선) | 불필요 |
+| `report` | Feature importances published in table 4 (**default**) | no |
+| `rf` | Random forest importances | yes |
+| `entropy` | Entropy weighting (objective MCDM method) | no |
+| `equal` | Uniform weights (baseline) | no |
 
-### 방식별 가중치
+### Weights by method
 
-| 시설 | report | rf | entropy | equal |
+| Facility | report | rf | entropy | equal |
 |---|---|---|---|---|
-| 버스정류장 | **0.1493** | **0.4732** | 0.0490 | 0.0909 |
-| 노래방 | 0.1266 | 0.0421 | 0.0712 | 0.0909 |
-| 유흥주점 | 0.1234 | 0.0205 | **0.1477** | 0.0909 |
-| 숙박업 | 0.1136 | 0.0495 | 0.0867 | 0.0909 |
-| 지하철역 | 0.0958 | 0.0095 | 0.1315 | 0.0909 |
-| 단란주점 | 0.0909 | 0.0367 | 0.0967 | 0.0909 |
-| 병의원 | 0.0811 | 0.1257 | 0.0624 | 0.0909 |
-| pc방 | 0.0731 | 0.0605 | 0.0641 | 0.0909 |
-| 공원 | 0.0504 | 0.0162 | **0.1516** | 0.0909 |
-| 도서관 | 0.0504 | 0.0607 | 0.0518 | 0.0909 |
-| 주차장 | 0.0455 | 0.1053 | 0.0873 | 0.0909 |
+| Bus stop | **0.1493** | **0.4732** | 0.0490 | 0.0909 |
+| Karaoke | 0.1266 | 0.0421 | 0.0712 | 0.0909 |
+| Nightlife bar | 0.1234 | 0.0205 | **0.1477** | 0.0909 |
+| Lodging | 0.1136 | 0.0495 | 0.0867 | 0.0909 |
+| Subway station | 0.0958 | 0.0095 | 0.1315 | 0.0909 |
+| Small bar | 0.0909 | 0.0367 | 0.0967 | 0.0909 |
+| Clinic / hospital | 0.0811 | 0.1257 | 0.0624 | 0.0909 |
+| Internet café | 0.0731 | 0.0605 | 0.0641 | 0.0909 |
+| Park | 0.0504 | 0.0162 | **0.1516** | 0.0909 |
+| Library | 0.0504 | 0.0607 | 0.0518 | 0.0909 |
+| Parking lot | 0.0455 | 0.1053 | 0.0873 | 0.0909 |
 
-세 방식 모두 **버스정류장·유흥주점·노래방·병의원** 을 상위권에 올립니다.
-가중치 설계를 바꿔도 결론이 크게 흔들리지 않는다는 뜻입니다 — 아래 민감도 참고.
-
-> `rf` 의 종속변수 문제는 [validation-notes.md](validation-notes.md) 참고.
-
----
-
-## 5단계 · 적합성 점수
-
-```
-점수(셀) = Σ_시설 ( 가중치_시설 × 셀 안의 시설 개수 )
-```
-
-2024년 계산과 동일하게 **원시 개수**에 곱합니다 (정규화 없음). 정규화를 넣으면
-개수가 압도적인 셀(예: 주차장 105개가 있는 금천구 1269번)의 우위가 사라져
-결과가 달라집니다. `score_grid(..., normalize=...)` 로 확인할 수 있습니다.
+> The `rf` target problem is covered in [validation-notes.md](validation-notes.md).
+> How much the weighting mattered at all is measured in
+> [weighting-analysis.md](weighting-analysis.md) — less than you would expect.
 
 ---
 
-## 6단계 · 금연구역 버퍼 (선택)
+## Step 5 · Suitability score
 
-각 시설 포인트에 버퍼를 두르고, 그 합집합을 구 영역에서 빼면 '흡연 가능 영역'이
-나옵니다.
+```
+score(cell) = Σ_facility ( weight_facility × facility count in the cell )
+```
 
-| 시설 | 반경 | 근거 |
+As in the 2024 calculation, weights multiply **raw counts** with no
+normalization. Normalizing removes the advantage of cells with overwhelming
+counts (for example Geumcheon 1269 with 105 parking lots) and changes the
+outcome. `score_grid(..., normalize=...)` lets you check this.
+
+---
+
+## Step 6 · No-smoking buffers (optional)
+
+Buffering each facility point and subtracting the union from the district area
+leaves the *smokable area*.
+
+| Facility | Radius | Basis |
 |---|---|---|
-| 어린이집·유치원·초중고 | 60m | 교육환경보호법 8조 절대보호구역 50m + 포인트 표기 보정 10m |
-| 도서관·병의원 | 10m | 부지 전체가 금연구역이나 포인트만 있어 근사 |
-| 버스정류장·지하철역 | 10m | 서울시 조례상 반경 10m 금연구역 |
+| Daycare, kindergarten, K-12 | 60 m | Educational Environment Protection Act art. 8 — 50 m absolute protection zone, plus 10 m to allow for point representation |
+| Library, clinic/hospital | 10 m | Whole property is a no-smoking zone; approximated from a point |
+| Bus stop, subway station | 10 m | Seoul ordinance — 10 m radius no-smoking zone |
 
-**개선**: 2024년에는 EPSG:4326(도 단위)에서 버퍼링해야 해서 위도 37도
-기준으로 10m → 0.000101도, 60m → 0.000609도로 환산했습니다. 위도 1도와 경도
-1도의 실제 거리가 다르므로 이 버퍼는 원이 아니라 타원으로 찌그러집니다
-(서울 위도에서 경도 방향이 약 21% 짧음). 이 저장소는 애초에 데이터가 들어있는
-EPSG:5181(미터)에서 그대로 버퍼링하므로 환산도 왜곡도 없습니다.
+**Improvement**: in 2024 the buffering had to happen in EPSG:4326 (degrees), so
+10 m was converted to 0.000101° and 60 m to 0.000609° at latitude 37. Since a
+degree of latitude and a degree of longitude are different real distances, those
+buffers come out as ellipses rather than circles — a degree of longitude is about
+21% shorter at Seoul's latitude. This repository buffers directly in EPSG:5181
+(metres), which the data already uses, so there is no conversion and no
+distortion.
 
-이 단계는 시설 포인트 좌표가 필요한데 해당 레이어가 남아있지 않아 기본
-실행에서는 건너뜁니다. `data/raw/points/README.md` 참고.
+This step needs facility point coordinates. That layer no longer exists, so the
+step is skipped by default — see [`../data/raw/points/README.md`](../data/raw/points/README.md).
 
 ---
 
-## 7단계 · 결과
+## Step 7 · Results
 
-구별 상위 3개 셀을 최종 후보로 뽑고, 로드뷰로 실제 설치 가능성을 확인합니다
-(보고서 표 8).
+The top three cells per district become the final candidates, verified on street
+view (report table 8).
 
-민감도 — 가중치 방식을 바꿨을 때 상위 3개 셀:
+Sensitivity — top three cells under each weighting method:
 
-| 방식 | 강북구 | 중랑구 | 금천구 |
+| Method | Gangbuk-gu | Jungnang-gu | Geumcheon-gu |
 |---|---|---|---|
 | report | 2759, 2760, 2820 | 3440, 3561, 3443 | 1269, 1331, 1455 |
 | rf | 2760, 2820, 2826 | 3561, 3440, 3504 | 1269, 1520, 1331 |
 | entropy | 2760, 2759, 2820 | 3440, 3561, 3443 | 1269, 1331, 1517 |
 | equal | 2759, 2760, 2820 | 3561, 3440, 3443 | 1269, 1331, 1517 |
 
-**2759·2760·2820**(강북), **3440·3561**(중랑), **1269·1331**(금천)은 어떤
-가중치를 써도 상위권에 남습니다. 가중치 설계에 대한 결론의 강건성을 보여줍니다.
+**2760 · 2820** (Gangbuk), **3440 · 3561** (Jungnang) and **1269 · 1331**
+(Geumcheon) survive every weighting method.
+
+Widening this to all ten weighting × normalization combinations narrows it
+further — only Gangbuk 2760, Jungnang 3440 · 3561 and Geumcheon 1331 are selected
+every time. Per-site confidence is tabulated in
+[weighting-analysis.md](weighting-analysis.md).
 
 ---
 
-## 참고문헌
+## References
 
-1. 이근원, 김주연, 장영호. 「흡연자의 행태분석을 통한 흡연위치 및 흡연공간의 유형에 관한 연구」. 한국공간디자인학회 논문집 15(8), 417-428. 2020.
-2. 최은진. 「흡연과 간접흡연 경험에 따른 담배 규제 정책 요구도」. 한국보건사회연구원. 2019.
-3. 김진아. 「시민호흡권 개선 위한 흡연부스 운영방안」. 서울연구원. 2018.
-4. 보건복지부. 「2024년 금연구역 지정·관리 업무지침」. 2024.
+1. 이근원, 김주연, 장영호. "흡연자의 행태분석을 통한 흡연위치 및 흡연공간의 유형에 관한 연구". *Journal of the Korean Institute of Spatial Design* 15(8), 417–428. 2020.
+2. 최은진. "흡연과 간접흡연 경험에 따른 담배 규제 정책 요구도". Korea Institute for Health and Social Affairs. 2019.
+3. 김진아. "시민호흡권 개선 위한 흡연부스 운영방안". The Seoul Institute. 2018.
+4. Ministry of Health and Welfare. "2024년 금연구역 지정·관리 업무지침". 2024.

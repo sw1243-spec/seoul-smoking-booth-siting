@@ -1,13 +1,16 @@
-# 가중치 설계 진단
+# Weighting diagnostics
 
-이 프로젝트의 점수 산식은 선형 가중합입니다.
+*[한국어](weighting-analysis.ko.md)*
+
+The scoring formula in this project is a linear weighted sum.
 
 ```
-점수(셀) = Σ_시설 ( 변수 중요도_시설 × 셀 안의 시설 개수 )
+score(cell) = Σ_facility ( feature importance_facility × facility count in the cell )
 ```
 
-가중치는 랜덤 포레스트 회귀의 **변수 중요도**에서 가져왔습니다. 이 설계가
-결과에 실제로 얼마나 기여했는지를 숫자로 확인한 기록입니다.
+The weights come from the **feature importances** of a random forest regressor.
+This is a record of measuring how much that design actually contributed to the
+result.
 
 ```bash
 python scripts/analyze_weighting.py
@@ -15,246 +18,260 @@ python scripts/analyze_weighting.py
 
 ---
 
-## 요약
+## Summary
 
-| 확인한 것 | 결과 |
+| Question | Answer |
 |---|---|
-| 가중치를 아예 빼고 시설 개수만 더하면? | 순위상관 **ρ = 0.994**, 최종 9곳 중 **9곳 동일** |
-| 중요도 순위 = 실제 점수 기여 순위? | **아니오.** 11개 중 5개가 3계단 이상 뒤집힘 |
-| 가중치와 정규화 중 결과에 더 민감한 쪽은? | **정규화.** 가중치는 4가지 방식이 거의 같은 답, 정규화는 방식마다 다른 답 |
-| 금천구 1위 셀(1269번)은 안정적인가? | **아니오.** 정규화하면 상위 3위 밖으로 완전히 밀려남 |
+| Drop the weights entirely and just add up facility counts? | Rank correlation **ρ = 0.994**, and **all 9** of the 2024 sites reproduced |
+| Does importance rank equal actual contribution rank? | **No.** 5 of 11 flip by 3 places or more |
+| Weighting or normalization — which moves the result more? | **Normalization.** Four weighting methods give near-identical answers; every normalization gives a different one |
+| Is Geumcheon's top cell (1269) stable? | **No.** It drops out of the top 3 entirely once anything is normalized |
 
-**한 줄로**: 랜덤 포레스트 가중치는 최종 입지 선정에 거의 영향을 주지 못했습니다.
-결과를 만든 것은 사실상 "이 칸에 시설이 몇 개나 있는가" 하나입니다.
+**In one line**: the random forest weights had almost no influence on the final
+site selection. What produced the result was, in effect, "how many facilities are
+in this cell".
 
 ---
 
-## 1. 변수 중요도는 회귀계수가 아니다
+## 1. Feature importance is not a regression coefficient
 
-회귀계수는 **"버스정류장이 1개 늘면 수요가 0.149만큼 늘어난다"** 는 뜻입니다.
-단위가 있고, 부호가 있고, 곱셈에 쓰라고 만든 값입니다.
+A regression coefficient means **"one more bus stop raises demand by 0.149"**.
+It has units, it has a sign, and it is built to be multiplied.
 
-랜덤 포레스트의 변수 중요도(MDI, Mean Decrease in Impurity)는 다릅니다.
+A random forest's feature importance (MDI, Mean Decrease in Impurity) is
+different.
 
-> 나무가 그 변수로 가지를 칠 때마다 불순도(회귀에서는 분산)가 얼마나 줄었는지를
-> 해당 노드에 도달한 샘플 비율로 가중해 누적 → 숲 전체에서 평균 → 합이 1이 되게 정규화
+> Every time a tree splits on that variable, the reduction in impurity (variance,
+> for regression) is accumulated, weighted by the fraction of samples reaching
+> that node → averaged across the forest → normalized to sum to 1.
 
-즉 **"이 변수가 모델의 설명 작업 중 몇 %를 담당했는가"** 라는 *지분율*입니다.
+It is a *share*: **"what fraction of the model's explanatory work did this
+variable do?"**
 
-| 성질 | 결과 |
+| Property | Consequence |
 |---|---|
-| 항상 0 이상 | "이 시설이 있으면 수요가 준다"를 표현할 수 없음 |
-| 단위 없음, 합 = 1 | 개수에 곱한 값이 어떤 단위인지 정의되지 않음 |
-| 상관된 변수끼리 지분을 나눔 | 노래방·유흥주점·단란주점처럼 같이 몰리는 시설은 중요도가 임의로 쪼개짐 |
-| 학습 데이터 기준 | 과적합된 분할도 "중요"하게 집계됨 |
-| 고분산 변수에 편향 | 값의 범위가 넓은 변수가 분할 기회를 더 많이 얻음 |
+| Always ≥ 0 | Cannot express "this facility reduces demand" |
+| Unitless, sums to 1 | The product with a count has no defined unit |
+| Correlated variables split the share | Karaoke, nightlife bars and small bars cluster together, so their importance is divided somewhat arbitrarily |
+| Computed on training data | Overfitted splits also register as "important" |
+| Biased toward high-variance variables | Wider-ranging variables get more chances to be split on |
 
-지분율을 개수에 곱하는 것은 용도가 다른 숫자를 쓰는 것입니다. 그 결과가
-아래 2번입니다.
-
----
-
-## 2. 개수 스케일이 가중치를 압도한다
-
-곱셈의 상대인 개수는 시설마다 스케일이 전혀 다릅니다.
-
-| 시설 | 가중치 | 평균 개수 | 최대 | 총합 |
-|---|---|---|---|---|
-| 버스정류장 | **0.1493** (1위) | 1.53 | 16 | 455 |
-| 노래방 | 0.1266 | 2.69 | 79 | 801 |
-| 유흥주점 | 0.1234 | 0.44 | 36 | 130 |
-| 숙박업 | 0.1136 | 0.96 | 26 | 285 |
-| 지하철역 | 0.0958 | **0.08** | 3 | 24 |
-| 단란주점 | 0.0909 | 0.81 | 31 | 241 |
-| 병의원 | 0.0811 | **5.19** | 59 | 1546 |
-| pc방 | 0.0731 | 2.50 | 35 | 746 |
-| 공원 | 0.0504 | **0.04** | 2 | 12 |
-| 도서관 | 0.0504 | 0.56 | 4 | 166 |
-| 주차장 | **0.0455** (11위) | 4.29 | **105** | 1279 |
-
-**가중치는 최대/최소 3.3배 차이. 평균 개수는 128.8배 차이.**
-곱셈에서 어느 쪽이 이길지는 정해져 있습니다.
-
-### 부여한 가중치 vs 실제 기여
-
-가중치는 합이 1, 기여도는 합이 100%이므로 백분율로 놓으면 직접 비교됩니다.
-
-![부여한 가중치 vs 실제 점수 기여도](output-samples/ko/importance_vs_contribution.png)
-
-| 시설 | 부여한 가중치 | 실제 기여 | 가중치 순위 | 기여 순위 |
-|---|---|---|---|---|
-| 병의원 | 8.1% | **25.6%** | 7위 | **1위** |
-| 노래방 | 12.7% | 20.7% | 2위 | 2위 |
-| 버스정류장 | **14.9%** | 13.9% | **1위** | 3위 |
-| 주차장 | 4.5% | 11.9% | **11위** | **4위** |
-| pc방 | 7.3% | 11.2% | 8위 | 5위 |
-| 숙박업 | 11.4% | 6.6% | 4위 | 6위 |
-| 단란주점 | 9.1% | 4.5% | 6위 | 7위 |
-| 유흥주점 | **12.3%** | **3.3%** | **3위** | **8위** |
-| 도서관 | 5.0% | 1.7% | 9위 | 9위 |
-| 지하철역 | **9.6%** | **0.5%** | **5위** | **10위** |
-| 공원 | 5.0% | 0.1% | 9위 | 11위 |
-
-모델은 버스정류장을 1순위로 지목했지만, 실제 점수의 4분의 1을 만든 것은
-**중요도 7위인 병의원**입니다. 중요도 꼴찌인 **주차장**은 기여 4위로 올라섰고,
-중요도 3위 **유흥주점**은 3.3%, 5위 **지하철역**은 **0.5%** 로 사실상 무시됐습니다.
-
-### 한 셀에서 보기 — 금천구 1269번
-
-보고서가 금천구 1순위로 뽑은 셀입니다.
-
-| 시설 | 개수 | × 가중치 | 기여 | 비중 |
-|---|---|---|---|---|
-| **주차장** | **105** | 0.0455 (꼴찌) | **4.77** | **43%** |
-| 병의원 | 26 | 0.0811 | 2.11 | 19% |
-| 버스정류장 | 14 | 0.1493 (1위) | 2.09 | 19% |
-| 노래방 | 12 | 0.1266 | 1.52 | 14% |
-| 숙박업 | 5 | 0.1136 | 0.57 | 5% |
-| | | **합계** | **11.06** | |
-
-가장 낮은 가중치를 받은 시설이 이 셀 점수의 43%를 만들었습니다. 개수가 105개라서입니다.
+Multiplying a share by a count uses a number for something it was not built for.
+Section 2 is the result.
 
 ---
 
-## 3. 가중치를 빼도 결과가 같다
+## 2. Count scale overwhelms the weights
 
-가중치 설계의 기여분을 재는 가장 직접적인 방법은 **아예 빼보는 것**입니다.
-시설 개수를 그냥 다 더한 값을 기준선으로 삼습니다. (균등 가중에 11을 곱한 것과
-같으므로 순위는 `equal` 과 동일합니다.)
+The other side of the multiplication has wildly different scales per facility.
 
-| 방식 | 강북구 | 중랑구 | 금천구 | 2024년 결과 일치 |
+| Facility | Weight | Mean count | Max | Total |
 |---|---|---|---|---|
-| `report` (RF 중요도) | 2759, 2760, 2820 | 3440, 3561, 3443 | 1269, 1331, **1455** | 8/9 |
-| `rf` (타깃 재정의) | 2760, 2820, **2826** | 3561, 3440, **3504** | 1269, **1520**, 1331 | 6/9 |
+| Bus stop | **0.1493** (1st) | 1.53 | 16 | 455 |
+| Karaoke | 0.1266 | 2.69 | 79 | 801 |
+| Nightlife bar | 0.1234 | 0.44 | 36 | 130 |
+| Lodging | 0.1136 | 0.96 | 26 | 285 |
+| Subway station | 0.0958 | **0.08** | 3 | 24 |
+| Small bar | 0.0909 | 0.81 | 31 | 241 |
+| Clinic / hospital | 0.0811 | **5.19** | 59 | 1546 |
+| Internet café | 0.0731 | 2.50 | 35 | 746 |
+| Park | 0.0504 | **0.04** | 2 | 12 |
+| Library | 0.0504 | 0.56 | 4 | 166 |
+| Parking lot | **0.0455** (11th) | 4.29 | **105** | 1279 |
+
+**Weights span 3.3× from max to min. Mean counts span 128.8×.**
+The outcome of the multiplication is not in doubt.
+
+### Assigned weight vs actual contribution
+
+Weights sum to 1 and contributions sum to 100%, so as percentages they compare
+directly.
+
+![Assigned weight vs actual contribution](output-samples/importance_vs_contribution.png)
+
+| Facility | Assigned weight | Actual contribution | Weight rank | Contribution rank |
+|---|---|---|---|---|
+| Clinic / hospital | 8.1% | **25.6%** | 7th | **1st** |
+| Karaoke | 12.7% | 20.7% | 2nd | 2nd |
+| Bus stop | **14.9%** | 13.9% | **1st** | 3rd |
+| Parking lot | 4.5% | 11.9% | **11th** | **4th** |
+| Internet café | 7.3% | 11.2% | 8th | 5th |
+| Lodging | 11.4% | 6.6% | 4th | 6th |
+| Small bar | 9.1% | 4.5% | 6th | 7th |
+| Nightlife bar | **12.3%** | **3.3%** | **3rd** | **8th** |
+| Library | 5.0% | 1.7% | 9th | 9th |
+| Subway station | **9.6%** | **0.5%** | **5th** | **10th** |
+| Park | 5.0% | 0.1% | 9th | 11th |
+
+The model named bus stops the most important variable, but a quarter of the
+actual score came from **clinics, ranked 7th by importance**. Parking lots, dead
+last by importance, rose to 4th in contribution, while 3rd-ranked **nightlife
+bars** managed 3.3% and 5th-ranked **subway stations 0.5%**.
+
+### One cell — Geumcheon 1269
+
+The cell the report ranked first in Geumcheon-gu.
+
+| Facility | Count | × weight | Contribution | Share |
+|---|---|---|---|---|
+| **Parking lot** | **105** | 0.0455 (last) | **4.77** | **43%** |
+| Clinic / hospital | 26 | 0.0811 | 2.11 | 19% |
+| Bus stop | 14 | 0.1493 (1st) | 2.09 | 19% |
+| Karaoke | 12 | 0.1266 | 1.52 | 14% |
+| Lodging | 5 | 0.1136 | 0.57 | 5% |
+| | | **Total** | **11.06** | |
+
+The facility with the lowest weight produced 43% of this cell's score, because
+there are 105 of them.
+
+---
+
+## 3. Removing the weights changes almost nothing
+
+The most direct way to measure what the weighting contributed is to take it away.
+Simply adding up facility counts serves as the baseline. (This equals uniform
+weights times 11, so the ranking is identical to `equal`.)
+
+| Method | Gangbuk-gu | Jungnang-gu | Geumcheon-gu | Matches 2024 |
+|---|---|---|---|---|
+| `report` (RF importances) | 2759, 2760, 2820 | 3440, 3561, 3443 | 1269, 1331, **1455** | 8/9 |
+| `rf` (target redefined) | 2760, 2820, **2826** | 3561, 3440, **3504** | 1269, **1520**, 1331 | 6/9 |
 | `entropy` | 2760, 2759, 2820 | 3440, 3561, 3443 | 1269, 1331, 1517 | **9/9** |
-| `equal` (균등) | 2759, 2760, 2820 | 3561, 3440, 3443 | 1269, 1331, 1517 | **9/9** |
-| **`naive_sum` (가중치 없음)** | 2759, 2760, 2820 | 3561, 3440, 3443 | 1269, 1331, 1517 | **9/9** |
+| `equal` (uniform) | 2759, 2760, 2820 | 3561, 3440, 3443 | 1269, 1331, 1517 | **9/9** |
+| **`naive_sum` (no weights)** | 2759, 2760, 2820 | 3561, 3440, 3443 | 1269, 1331, 1517 | **9/9** |
 
-- 가중합 점수와 단순 합산의 **순위상관 ρ = 0.9942**
-- 최종 9곳 중 **8곳이 동일** (`report` 기준)
-- **가중치를 하나도 쓰지 않은 단순 합산이 2024년 결과 9곳을 전부 재현**하며,
-  강북·중랑은 순서까지 같습니다
+- Rank correlation between the weighted score and the plain sum: **ρ = 0.9942**
+- **8 of 9** final sites identical (against `report`)
+- **The unweighted sum reproduces all nine 2024 sites**, and Gangbuk and Jungnang
+  in the same order
 
-정교하게 설계한 가중치가, 아무 가중치도 쓰지 않은 것보다 원본 결과에 **덜**
-가깝습니다.
+A carefully derived weighting ends up **further** from the original result than
+using no weights at all.
 
 ---
 
-## 4. 정작 민감했던 것은 정규화다
+## 4. Normalization was the sensitive choice
 
-가중치는 고정하고 정규화 방식만 바꿔봅니다.
+Holding the weights fixed and varying only normalization:
 
-| 정규화 | 강북구 | 중랑구 | 금천구 |
+| Normalization | Gangbuk-gu | Jungnang-gu | Geumcheon-gu |
 |---|---|---|---|
-| **원시 개수** (채택) | 2759, 2760, 2820 | 3440, 3561, 3443 | **1269**, 1331, 1455 |
+| **Raw counts** (used) | 2759, 2760, 2820 | 3440, 3561, 3443 | **1269**, 1331, 1455 |
 | min-max | 2760, 2759, **2761** | 3440, 3561, 3443 | **1458, 1331, 1520** |
 | z-score | 2760, 2759, **2761** | 3440, 3561, 3443 | **1331, 1458, 1520** |
 | log1p | 2760, 2759, **2761** | 3440, 3561, 3443 | **1331, 1458, 1455** |
 | √ | 2760, 2759, 2820 | 3440, 3561, 3443 | **1331, 1458, 1455** |
 
-**금천구 1269번이 정규화하는 순간 상위 3위에서 완전히 사라집니다.**
-전체 2위 점수(18.90점)를 받았던 셀인데, 네 가지 정규화 어디에서도 등장하지
-않습니다. 이 셀의 우위는 주차장 105개라는 **개수 하나에서 나온 것**이었습니다.
+**Geumcheon 1269 vanishes from the top 3 the moment anything is normalized.**
+It scored second-highest overall (18.90) and yet appears under none of the four
+normalizations. Its advantage came from a single number: 105 parking lots.
 
-- 가중치를 5가지로 바꿔도 → 서로 다른 상위 입지 조합 **4가지** (대부분 겹침)
-- 정규화를 5가지로 바꾸면 → 서로 다른 조합 **5가지** (전부 다름)
+- Five weighting methods → **4** distinct top-site sets (mostly overlapping)
+- Five normalizations → **5** distinct sets (all different)
 
-복합지표(composite indicator) 문헌에서 잘 알려진 현상입니다. 가중치 논쟁에
-시간을 쏟지만, 실제로 결과를 좌우하는 것은 정규화와 변수 선택인 경우가 많습니다.
+This is well documented in the composite-indicator literature. Arguments tend to
+focus on weights, while what actually drives the result is normalization and
+variable selection.
 
 ---
 
-## 5. 어느 입지를 믿을 수 있나
+## 5. Which sites can be trusted
 
-가중치 5가지 × 정규화 5가지 = **10가지 조합**에서 각 셀이 몇 번 상위 3위에
-들었는지 세면, 입지별 신뢰도가 나옵니다. `*` 는 2024년 보고서가 최종 선정한 곳입니다.
+Counting how often each cell lands in the top 3 across
+5 weightings × 5 normalizations = **10 combinations** gives per-site confidence.
+`*` marks the sites the 2024 report finally selected.
 
-| 구 | 셀 | 등장 | 판정 |
+| District | Cell | Appearances | Verdict |
 |---|---|---|---|
-| **강북구** | **2760** * | **10/10** | 무조건 |
-| | 2759 * | 9/10 | 견고 |
-| | 2820 * | 7/10 | 대체로 |
-| | 2761 | 3/10 | 정규화했을 때만 |
+| **Gangbuk-gu** | **2760** * | **10/10** | unconditional |
+| | 2759 * | 9/10 | solid |
+| | 2820 * | 7/10 | mostly |
+| | 2761 | 3/10 | only when normalized |
 | | 2826 | 1/10 | — |
-| **중랑구** | **3440** * | **10/10** | 무조건 |
-| | **3561** * | **10/10** | 무조건 |
-| | 3443 * | 9/10 | 견고 |
+| **Jungnang-gu** | **3440** * | **10/10** | unconditional |
+| | **3561** * | **10/10** | unconditional |
+| | 3443 * | 9/10 | solid |
 | | 3504 | 1/10 | — |
-| **금천구** | **1331** * | **10/10** | 무조건 |
-| | 1269 * | **6/10** | **불안정** |
+| **Geumcheon-gu** | **1331** * | **10/10** | unconditional |
+| | 1269 * | **6/10** | **unstable** |
 | | 1455 | 4/10 | — |
 | | 1458 | 4/10 | — |
 | | 1520 | 3/10 | — |
-| | 1517 * | **3/10** | **불안정** |
+| | 1517 * | **3/10** | **unstable** |
 
-읽는 법:
+How to read this:
 
-- **중랑구가 가장 견고합니다.** 3440·3561은 10/10, 3443은 9/10. 방법론을 어떻게
-  흔들어도 같은 답이 나옵니다.
-- **강북구도 안정적입니다.** 2760은 예외 없이, 2759는 `rf` 방식에서만 빠집니다.
-- **금천구는 신뢰하기 어렵습니다.** 확실한 건 1331 하나뿐입니다. 보고서가 금천구
-  1순위로 뽑은 **1269번은 10번 중 6번**, 2순위 **1517번은 3번**만 등장합니다.
-  금천구에서는 상위 6개 셀이 사실상 구분되지 않으며, 어떤 셀이 뽑히느냐가
-  방법론 선택에 좌우됩니다.
+- **Jungnang-gu is the most robust.** 3440 and 3561 at 10/10, 3443 at 9/10. The
+  answer holds however the method is perturbed.
+- **Gangbuk-gu is also stable.** 2760 without exception; 2759 drops out only
+  under `rf`.
+- **Geumcheon-gu should not be trusted.** Only 1331 is certain. The cell the
+  report ranked first, **1269, appears in 6 of 10**; its second pick, **1517, in
+  3**. In Geumcheon the top six cells are effectively indistinguishable, and which
+  one wins depends on methodology.
 
-즉 **9곳을 한 덩어리로 제시하면 안 됩니다.** 신뢰도가 다릅니다.
-
----
-
-## 6. 이 결과를 어떻게 읽어야 하나
-
-**모델링이 결과에 기여한 바는 작습니다.** 이건 그대로 인정해야 합니다.
-랜덤 포레스트를 학습시킨 뒤 중요도만 선형 가중합에 쓰면, 모델이 잡아낸
-변수 간 상호작용 — "유흥가 한복판의 버스정류장"과 "주택가 버스정류장"이
-다르다는 구조 — 을 전부 버리게 됩니다. 선형 가중합에서 버스정류장 1개의
-가치는 주변 상황과 무관하게 항상 0.149점이기 때문입니다.
-
-**다만 이것이 결론 전체를 무효화하지는 않습니다.** 두 가지로 읽어야 합니다.
-
-1. 가중치 설계가 결과를 만들지 않았다.
-2. **일부 입지는 방법론 선택에 전혀 흔들리지 않는다.** 강북 2760, 중랑 3440·3561,
-   금천 1331은 10가지 조합 전부에서 상위 3위에 듭니다.
-
-공공 입지 선정에서는 2번이 실질적으로 중요합니다. "우리가 가중치를 이렇게
-줬으니 여기"가 아니라 "어떻게 주든 여기"라고 말할 수 있기 때문입니다.
-
-**정직한 서술은 이것입니다** — 이 분석의 결론은 정교한 모델링의 산물이 아니라,
-시설이 압도적으로 밀집한 소수 지점이 어떤 기준으로도 상위에 오른다는 사실의
-반영입니다. 그 소수 지점(강북 2760·2759, 중랑 3440·3561·3443, 금천 1331)에
-대해서는 근거가 강하고, 나머지 — 특히 금천구의 1269·1517 — 는 방법론이 만들어낸
-결과에 가깝습니다.
+So **the nine sites should not be presented as one block.** They do not carry
+equal confidence.
 
 ---
 
-## 7. 다시 설계한다면
+## 6. How to read the result
 
-| 문제 | 대안 |
+**The modelling contributed little to the outcome.** That has to be conceded.
+Training a random forest and then using only its importances in a linear weighted
+sum discards the structure the model learned — that a bus stop in a nightlife
+district is not the same as one in a residential area. In a linear weighted sum,
+a bus stop is worth 0.149 regardless of what surrounds it.
+
+**That does not invalidate the whole conclusion.** There are two readings:
+
+1. The weighting design did not produce the result.
+2. **Some sites are entirely insensitive to methodology.** Gangbuk 2760,
+   Jungnang 3440 · 3561 and Geumcheon 1331 make the top 3 in all ten
+   combinations.
+
+For public siting decisions the second reading matters. It supports saying "here,
+whatever you assume" rather than "here, because we chose these weights".
+
+**The honest statement is this** — the conclusion is not the product of
+sophisticated modelling but a reflection of the fact that a handful of
+overwhelmingly facility-dense points rise to the top under any criterion. For
+those few points (Gangbuk 2760 · 2759, Jungnang 3440 · 3561 · 3443, Geumcheon
+1331) the evidence is strong; the rest — Geumcheon 1269 and 1517 in particular —
+are closer to artefacts of the method.
+
+---
+
+## 7. If it were designed again
+
+| Problem | Alternative |
 |---|---|
-| 중요도를 계수처럼 사용 | 변수를 **먼저 표준화**한 뒤 가중치 적용 — 그래야 가중치가 실제로 작동 |
-| 상호작용 손실 | 모델의 **예측값 자체**를 점수로 사용. 단 설명력을 잃고, 트리 기반 예측은 계단식이라 순위에 동점이 많이 생김 |
-| MDI 편향 | **순열 중요도(permutation importance)** — 검증 데이터에서 컬럼을 뒤섞어 성능 하락을 측정하므로 덜 편향됨 |
-| 방향성 표현 불가 | 부호 있는 계수가 필요하면 **정규화 회귀(Lasso/Ridge)** 가 목적에 더 부합 |
-| 가중치 근거 부족 | **엔트로피 / AHP / TOPSIS** 등 정식 MCDM 기법 (엔트로피는 이미 구현돼 있음) |
-| 정규화 미검토 | 정규화를 **선택이 아닌 검증 대상**으로 두고 민감도를 함께 보고 |
+| Importance used as a coefficient | **Standardize the variables first**, then apply weights — only then do the weights actually operate |
+| Interactions discarded | Use the model's **predictions** as the score directly. Costs explainability, and tree-based predictions are piecewise constant, so rankings develop many ties |
+| MDI bias | **Permutation importance** — shuffle a column and measure the performance drop on held-out data; less biased |
+| Cannot express direction | If signed coefficients are needed, **regularized regression (Lasso/Ridge)** fits the purpose better |
+| Weights poorly justified | Formal MCDM methods — **entropy / AHP / TOPSIS** (entropy is already implemented) |
+| Normalization unexamined | Treat normalization as something to **validate**, not choose, and report its sensitivity alongside |
 
 ---
 
-## 재현
+## Reproducing
 
 ```bash
-python scripts/analyze_weighting.py          # 이 문서의 모든 수치
+python scripts/analyze_weighting.py          # every figure in this document
 python scripts/analyze_weighting.py --lang ko
-pytest tests/test_weighting_analysis.py -q   # 위 주장들에 대한 검증
+pytest tests/test_weighting_analysis.py -q   # the claims above, as assertions
 ```
 
-산출물:
+Outputs:
 
-| 파일 | 내용 |
+| File | Contents |
 |---|---|
-| `outputs/tables/weighting_feature_scale.csv` | 시설별 개수 분포와 가중치 |
-| `outputs/tables/weighting_contribution.csv` | 가중치 대비 실제 기여도 |
-| `outputs/tables/weighting_scheme_comparison.csv` | 방식별 상위 입지 (기준선 포함) |
-| `outputs/tables/weighting_normalization.csv` | 정규화 민감도 |
-| `outputs/figures/07_importance_vs_contribution.png` | 위 그림 |
+| `outputs/tables/weighting_feature_scale.csv` | Count distribution and weight per facility |
+| `outputs/tables/weighting_contribution.csv` | Weight vs actual contribution |
+| `outputs/tables/weighting_scheme_comparison.csv` | Top sites per method, baseline included |
+| `outputs/tables/weighting_site_stability.csv` | Appearances across all 10 combinations |
+| `outputs/tables/weighting_normalization.csv` | Normalization sensitivity |
+| `outputs/figures/07_importance_vs_contribution.png` | The figure above |
 
-관련 문서: [methodology.md](methodology.md) · [validation-notes.md](validation-notes.md)
+Related: [methodology.md](methodology.md) · [validation-notes.md](validation-notes.md)
